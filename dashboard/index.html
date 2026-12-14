@@ -5,133 +5,187 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Историческая проверка правил выезда к станциям Citi Bike при ограниченной пропускной способности.">
   <title>Пополнение станций Citi Bike</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script defer src="geography.js"></script>
   <script defer src="operations.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#overview">К содержанию</a>
   <header class="top">
     <div class="top-inner">
+      <a class="brand" href="#overview">Citi Bike</a>
       <nav aria-label="Разделы">
-        <a href="#replay">Карта</a>
+        <a href="#replay">Примеры</a>
         <a href="#november-results">Результаты</a>
-        <a href="../reports/methodology.md">Методика</a>
+        <a href="#method">Как считали</a>
       </nav>
     </div>
   </header>
   <main id="overview">
     <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title">Пополнение станций Citi Bike</h1>
-      <p class="lede">Проверка трёх правил отбора на исторических данных</p>
+      <h1 id="page-title">Когда везти велосипеды на станцию</h1>
+      <p class="lede">На архиве Нью-Йорка проверили, куда отправлять бригаду при ограниченном числе выездов.</p>
     </section>
     <p id="load-error" class="empty-state" hidden>Экспорт симуляции недоступен. Команда для его сборки есть в <a href="../README.md">README</a>.</p>
     <noscript><p class="empty-state">Для интерактивного симулятора нужен JavaScript. Результаты доступны в <a href="../reports/results.md">отчёте</a>.</p></noscript>
     <div id="content" hidden>
-      <section id="replay" aria-labelledby="replay-title">
-        <div class="section-title">
-          <h2 id="replay-title">Карта и заявки</h2>
-          <p>Время Нью-Йорка</p>
-        </div>
-        <div class="controls" role="group" aria-label="Управление картой">
-          <label class="control-wide">Район<select id="area"></select></label>
-          <label>Лимит за смену<select id="budget"></select></label>
-          <label>День проверки<select id="day"></select></label>
-          <label class="control-wide">Правило<select id="rule"></select></label>
-          <div class="time-control">
-            <label class="time-label" for="time-range">Время снимка</label>
-            <output id="time" for="time-range"></output>
-            <input id="time-range" type="range" min="0" max="0" value="0">
-            <div class="time-actions">
-              <button id="prev-pick" type="button" aria-label="Предыдущая заявка">← Пред. заявка</button>
-              <button id="next-pick" type="button" aria-label="Следующая заявка">След. заявка →</button>
-            </div>
-          </div>
-        </div>
+      <section id="replay" aria-label="Примеры выездов">
         <div class="dispatch">
+          <div class="case-panel">
+            <div class="case-content" aria-live="polite">
+              <p class="case-when" id="case-when"></p>
+              <h2 id="case-title"></h2>
+              <dl class="case-story">
+                <div>
+                  <dt>Рекомендация</dt>
+                  <dd>
+                    <strong id="case-decision"></strong>
+                    <span id="case-stock" hidden></span>
+                  </dd>
+                </div>
+                <div id="case-follow-up">
+                  <dt>Что было дальше</dt>
+                  <dd>
+                    <p id="case-outcome"></p>
+                    <ul id="case-readings" class="case-readings" aria-label="Снимки остатков за следующие полчаса" hidden></ul>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div class="time-actions">
+              <button id="prev-pick" type="button" aria-label="Предыдущий пример">← Предыдущий</button>
+              <button id="next-pick" type="button">Следующий пример →</button>
+            </div>
+            <details class="other-rules">
+              <summary>Сравнить правила в этот момент</summary>
+              <p id="case-rule" class="muted"></p>
+              <dl id="case-comparison"></dl>
+            </details>
+          </div>
           <div class="map-panel">
-            <div class="map" id="map" role="group" aria-label="Схема станций по географическим координатам">
+            <div class="map" id="map" role="group" aria-label="Станции Citi Bike">
               <canvas aria-hidden="true"></canvas>
               <div id="markers"></div>
-              <div class="map-label">Схема по координатам · север сверху</div>
+              <span id="map-target" aria-hidden="true" hidden></span>
+              <div class="map-tools">
+                <span id="map-scope"></span>
+                <button id="map-overview" type="button" aria-pressed="false" aria-controls="markers">Весь район</button>
+              </div>
             </div>
-            <div class="legend" aria-label="Условные обозначения">
-              <span><i class="dot normal"></i> Доступно 4+</span>
-              <span><i class="dot low"></i> Доступно 1–3</span>
-              <span><i class="dot empty"></i> Пусто</span>
-              <span><i class="dot unknown"></i> Статус недоступен</span>
-              <span><i class="dot chosen"></i> Заявка на выезд</span>
-              <span><i class="dot cooling"></i> Пауза после заявки</span>
+            <div id="station-detail" aria-live="polite" hidden></div>
+            <div class="map-footer">
+              <details class="map-key">
+                <summary>Обозначения</summary>
+                <div class="legend" aria-label="Велосипеды на станции">
+                  <span><i class="dot chosen"></i> Рекомендация</span>
+                  <span><i class="dot normal"></i> 4 и больше</span>
+                  <span><i class="dot low"></i> 1–3</span>
+                  <span><i class="dot empty"></i> Пусто</span>
+                  <span><i class="dot unknown"></i> Нет данных</span>
+                  <span><i class="dot cooling"></i> Пауза после заявки</span>
+                </div>
+              </details>
+              <a id="map-source" href="https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne/data" hidden>Границы суши · NYC DCP</a>
             </div>
           </div>
-          <aside class="picks" aria-labelledby="picks-title">
-            <h3 id="picks-title">Заявки на этом снимке</h3>
-            <p id="rule-summary" class="muted"></p>
-            <p id="shift-status" class="shift-status" hidden></p>
-            <p id="waiting" class="empty-state" hidden></p>
-            <ol id="pick-list"></ol>
-            <label class="station-select">Найти станцию<select id="station-select"></select></label>
-            <div id="station-detail" aria-live="polite"></div>
-          </aside>
         </div>
+        <details class="setup">
+          <summary>Настроить пример</summary>
+          <div class="controls">
+            <label class="control-wide">Район Нью-Йорка<select id="area"></select></label>
+            <label>Выездов за смену<select id="budget"></select></label>
+            <label>Дата в архиве<select id="day"></select></label>
+            <label class="control-wide">Как выбирать станцию<select id="rule"></select></label>
+            <label class="control-wide">Найти станцию<select id="station-select"></select></label>
+            <div class="time-control">
+              <label for="time-range">Время в архиве</label>
+              <output id="time" for="time-range"></output>
+              <input id="time-range" type="range" min="0" max="0" value="0">
+            </div>
+          </div>
+          <p id="shift-status" class="muted"></p>
+          <p id="decision-inputs" class="muted" hidden></p>
+        </details>
       </section>
       <section class="november" id="november-results" aria-labelledby="november-title">
         <div class="section-title">
-          <h2 id="november-title">Что выбрать по итогам ноября</h2>
+          <h2 id="november-title">Что меняется при выборе по риску</h2>
           <a href="../reports/tuning.md">Полный расчёт</a>
         </div>
-        <p class="result-context">9–22 ноября 2026 · по 42 смены в каждом районе · до 10 заявок за 8-часовую смену</p>
-        <p><strong>Для пилота с ограниченной нагрузкой подходит правило по риску.</strong> Если приоритет — предупредить о большем числе дефицитов и есть ресурс на большее число заявок, правило по остатку дало больший охват.</p>
-        <p>В симуляции правило по риску дало <strong>на 438 заявок без дефицита меньше</strong> (595 → 157) и <strong>на 32 эпизода с подтверждённым запасом меньше</strong> (67 → 35).</p>
-        <table>
-          <caption>По остатку → по риску</caption>
-          <thead>
-            <tr>
-              <th scope="col">Район и цель по нагрузке</th>
-              <th scope="col">Заявки без дефицита за смену, среднее</th>
-              <th scope="col">Эпизоды с запасом от 10 мин</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Нижний Манхэттен <small>Цель до 2 за смену в среднем</small></th>
-              <td>6,19 → 1,45</td>
-              <td>30 → 17</td>
-            </tr>
-            <tr>
-              <th scope="row">Джексон-Хайтс и Элмхёрст <small>Цель до 4 за смену в среднем</small></th>
-              <td>7,98 → 2,29</td>
-              <td>37 → 18</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="muted footnote">Пороги каждого сценария подобраны в октябре. Заявка без дефицита означает, что следующие 30 минут в пригодных наблюдениях станцию пустой не видели. Чтобы измерить эффект реальных выездов, нужен журнал бригад.</p>
-      </section>
-      <section id="results" aria-labelledby="results-title">
-        <div class="section-title"><h2 id="results-title">Сравнение правил в марте</h2><a href="../reports/results.md">Подробный отчёт ↗</a></div>
-        <p class="result-context" id="result-context"></p>
-        <p class="scenario-summary" id="scenario-summary"></p>
-        <div class="comparison" id="metrics"></div>
-        <div class="capacity" id="capacity" hidden>
-          <h3>Охват при разных лимитах</h3>
-          <div class="capacity-scroll" id="capacity-table"></div>
-        </div>
-        <p class="muted footnote" id="result-note"></p>
-        <details class="study" id="study" hidden>
-          <summary>Периоды проверки</summary>
-          <dl>
-            <div><dt>Подбор параметров</dt><dd id="dev-window"></dd></div>
-            <div><dt>Проверка</dt><dd id="test-window"></dd></div>
-            <div><dt>Окно предупреждения</dt><dd id="horizon"></dd></div>
-          </dl>
+        <p class="result-context">Проверка 9–22 ноября 2026 · 42 смены на район · до 10 заявок за смену</p>
+        <dl class="result-pairs" aria-label="Сравнение правил по остатку и по риску">
+          <div>
+            <dt>Заявки без наблюдаемого дефицита за 30 минут</dt>
+            <dd>595<span class="sr-only"> по остатку, </span><span aria-hidden="true"> → </span>157<span class="sr-only"> по риску</span></dd>
+          </div>
+          <div>
+            <dt>Дефициты с предупреждением за 10 минут или раньше</dt>
+            <dd>67<span class="sr-only"> по остатку, </span><span aria-hidden="true"> → </span>35<span class="sr-only"> по риску</span></dd>
+          </div>
+        </dl>
+        <p>При ограниченной нагрузке правило по риску можно взять в пилот. Правило по остатку предупреждало о большем числе дефицитов.</p>
+        <details class="area-results">
+          <summary>Результаты по районам</summary>
+          <table>
+            <caption>По остатку → по риску</caption>
+            <thead>
+              <tr>
+                <th scope="col">Район и цель по нагрузке</th>
+                <th scope="col">Заявки без дефицита за смену, среднее</th>
+                <th scope="col">Эпизоды с запасом от 10 мин</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Нижний Манхэттен <small>Цель до 2 за смену в среднем</small></th>
+                <td>6,19 → 1,45</td>
+                <td>30 → 17</td>
+              </tr>
+              <tr>
+                <th scope="row">Джексон-Хайтс и Элмхёрст <small>Цель до 4 за смену в среднем</small></th>
+                <td>7,98 → 2,29</td>
+                <td>37 → 18</td>
+              </tr>
+            </tbody>
+          </table>
         </details>
       </section>
-      <section id="external-validation" aria-labelledby="external-title" hidden>
-        <div class="section-title"><h2 id="external-title">Проверка в октябре</h2></div>
-        <p class="result-context" id="external-context" aria-live="polite"></p>
-        <div class="external-comparison" id="external-results"></div>
-        <p class="muted footnote" id="external-note"></p>
+      <section id="method" aria-labelledby="method-title">
+        <div class="section-title">
+          <h2 id="method-title">Как считали</h2>
+          <a href="../reports/methodology.md">Подробная методика</a>
+        </div>
+        <p>Симулятор получал снимки, доступные к моменту решения. Затем мы проверяли, видели ли станцию пустой в следующие 30 минут. Пороги для ноябрьской проверки подобрали на октябрьских данных. Эффект реальных выездов можно измерить по журналу бригад.</p>
       </section>
+      <details class="analysis-details">
+        <summary>Подробные результаты марта и октября</summary>
+        <section id="results" aria-labelledby="results-title">
+          <div class="section-title"><h2 id="results-title">Сравнение правил в марте</h2><a href="../reports/results.md">Подробный отчёт ↗</a></div>
+          <p class="result-context" id="result-context"></p>
+          <p class="scenario-summary" id="scenario-summary"></p>
+          <div class="comparison" id="metrics"></div>
+          <div class="capacity" id="capacity" hidden>
+            <h3>Охват при разных лимитах</h3>
+            <div class="capacity-scroll" id="capacity-table"></div>
+          </div>
+          <p class="muted footnote" id="result-note"></p>
+          <details class="study" id="study" hidden>
+            <summary>Периоды проверки</summary>
+            <dl>
+              <div><dt>Подбор параметров</dt><dd id="dev-window"></dd></div>
+              <div><dt>Проверка</dt><dd id="test-window"></dd></div>
+              <div><dt>Окно предупреждения</dt><dd id="horizon"></dd></div>
+            </dl>
+          </details>
+        </section>
+        <section id="external-validation" aria-labelledby="external-title" hidden>
+          <div class="section-title"><h2 id="external-title">Проверка в октябре</h2></div>
+          <p class="result-context" id="external-context" aria-live="polite"></p>
+          <div class="external-comparison" id="external-results"></div>
+          <p class="muted footnote" id="external-note"></p>
+        </section>
+      </details>
     </div>
   </main>
   <footer><span>Данные Citi Bike</span><span><a href="../README.md">Как воспроизвести</a> <a href="https://github.com/NYCComptroller/citi-bike-gbfs/tree/sample-data">Архив наблюдений ↗</a></span></footer>

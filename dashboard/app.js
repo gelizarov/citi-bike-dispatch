@@ -15,15 +15,21 @@ else element('load-error').hidden = false;
 function setup({meta, areas, external_validation: externalValidation}) {
   const areasWithFrames = areas.filter(area => area.frames.length);
   const settings = {
-    stock: {title: 'Остаток', reason: 'Приоритет у работающих станций с малым остатком.'},
-    trend: {title: 'Остаток и динамика', reason: 'Недавнее падение остатка помогает раньше заметить дефицит.'},
-    neighbors: {title: 'Остаток, динамика и соседи', reason: 'Динамика остатков учитывается вместе с доступностью соседних станций.'},
-  };
-  const results = {
-    timely: {text: 'Сигнал вовремя', className: 'timely'},
-    late: {text: 'Сигнал поздно', className: 'late'},
-    none: {text: 'Дефицит не наблюдался', className: 'false'},
-    unknown: {text: 'Исход неизвестен', className: 'unknown-result'},
+    stock: {
+      title: 'Остаток',
+      label: 'Где меньше велосипедов',
+      reason: 'Это правило ставит в очередь станции с самым малым запасом.',
+    },
+    trend: {
+      title: 'Остаток и динамика',
+      label: 'Где запас быстро падает',
+      reason: 'Это правило учитывает, сколько велосипедов осталось и как быстро их становится меньше.',
+    },
+    neighbors: {
+      title: 'Остаток, динамика и соседи',
+      label: 'С учётом соседних станций',
+      reason: 'Это правило также учитывает, можно ли взять велосипед поблизости.',
+    },
   };
   const rules = Object.keys(settings);
   const percent = new Intl.NumberFormat('ru-RU', {style: 'percent', maximumFractionDigits: 1});
@@ -34,6 +40,9 @@ function setup({meta, areas, external_validation: externalValidation}) {
   const timeLabel = value => clock.format(new Date(value));
   const plain = value => value == null ? '—' : number.format(value);
   const ratio = value => value == null ? '—' : percent.format(value);
+  const plural = new Intl.PluralRules('ru-RU');
+  const bikesLabel = bikes => `${bikes} ${{one: 'велосипед', few: 'велосипеда', many: 'велосипедов'}[plural.select(bikes)]}`;
+  const areaLabel = item => item.id === 'queens' ? `Куинс · ${item.name}` : item.name;
 
   const areaSelect = element('area');
   const budgetSelect = element('budget');
@@ -43,7 +52,9 @@ function setup({meta, areas, external_validation: externalValidation}) {
   const stationSelect = element('station-select');
   const map = element('map');
   const markers = element('markers');
-  const pickList = element('pick-list');
+  const mapOverview = element('map-overview');
+  const mapTarget = element('map-target');
+  const geography = window.CITI_BIKE_GEOGRAPHY || [];
   const prevPick = element('prev-pick');
   const nextPick = element('next-pick');
 
@@ -52,10 +63,12 @@ function setup({meta, areas, external_validation: externalValidation}) {
   let stations = new Map();
   let markerById = new Map();
   let selected = null;
+  let destination = null;
+  let showArea = false;
 
-  for (const item of areasWithFrames) areaSelect.append(new Option(item.name, item.id));
+  for (const item of areasWithFrames) areaSelect.append(new Option(areaLabel(item), item.id));
   for (const budget of meta.budgets) budgetSelect.append(new Option(`${budget} · ${meta.shift_hours} ч`, String(budget)));
-  for (const name of rules) ruleSelect.append(new Option(settings[name].title, name));
+  for (const name of rules) ruleSelect.append(new Option(settings[name].label, name));
   budgetSelect.value = String(meta.default_budget);
 
   function dateWindow(days) {
@@ -81,6 +94,7 @@ function setup({meta, areas, external_validation: externalValidation}) {
     if (byDay.has(previousDay)) daySelect.value = previousDay;
     const sorted = [...stations.values()].sort((a, b) => a.name.localeCompare(b.name));
     stationSelect.replaceChildren(new Option('Выбрать станцию', ''), ...sorted.map(item => new Option(item.name, item.id)));
+    showArea = false;
     markerById = new Map();
     markers.replaceChildren(...[...stations.values()].map(station => {
       const marker = make('button', undefined, 'marker');
@@ -111,6 +125,29 @@ function setup({meta, areas, external_validation: externalValidation}) {
     renderReplay();
   }
 
+  const latitudeMeter = 111195;
+  const longitudeMeter = latitude => latitudeMeter * Math.cos(latitude * Math.PI / 180);
+  const withinRadius = (station, center) => Math.hypot(
+    (station.lon - center.lon) * longitudeMeter(center.lat),
+    (station.lat - center.lat) * latitudeMeter,
+  ) <= meta.radius_m;
+
+  function drawGeography(ctx, project) {
+    ctx.fillStyle = '#eff2e7';
+    ctx.strokeStyle = '#c1d0c4';
+    ctx.lineWidth = 1;
+    for (const polygon of geography) {
+      ctx.beginPath();
+      for (const [first, ...rest] of polygon) {
+        ctx.moveTo(...project(...first));
+        for (const point of rest) ctx.lineTo(...project(...point));
+        ctx.closePath();
+      }
+      ctx.fill('evenodd');
+      ctx.stroke();
+    }
+  }
+
   function drawMap() {
     const canvas = map.querySelector('canvas');
     const {width, height} = map.getBoundingClientRect();
@@ -121,44 +158,62 @@ function setup({meta, areas, external_validation: externalValidation}) {
     const ctx = canvas.getContext('2d');
     ctx.scale(device, device);
     const [south, west, north, east] = area.bbox;
-    const latitude = (south + north) / 2;
-    const longitude = (west + east) / 2;
-    const latitudeMeter = 111195;
-    const longitudeMeter = latitudeMeter * Math.cos(latitude * Math.PI / 180);
-    const scale = Math.min((width - 48) / ((east - west) * longitudeMeter), (height - 82) / ((north - south) * latitudeMeter));
-    const project = (lon, lat) => [width / 2 + (lon - longitude) * longitudeMeter * scale, height / 2 - (lat - latitude) * latitudeMeter * scale];
-    const [left, top] = project(west, north);
-    const [right, bottom] = project(east, south);
-    const step = 500 * scale;
-    ctx.fillStyle = '#e6f0e2';
-    ctx.fillRect(left, top, right - left, bottom - top);
-    ctx.strokeStyle = '#c9dcc9';
-    ctx.beginPath();
-    for (let x = left + step; x < right; x += step) {
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, bottom);
+    const focus = destination || stations.get(selected);
+    const overview = showArea || !focus;
+    const center = overview ? {lat: (south + north) / 2, lon: (west + east) / 2} : focus;
+    const metersPerLongitude = longitudeMeter(center.lat);
+    const scale = overview
+      ? Math.min((width - 48) / ((east - west) * metersPerLongitude), (height - 112) / ((north - south) * latitudeMeter))
+      : Math.min(width - 48, height - 108) / (meta.radius_m * 2);
+    const project = (lon, lat) => [
+      width / 2 + (lon - center.lon) * metersPerLongitude * scale,
+      height / 2 + 8 - (lat - center.lat) * latitudeMeter * scale,
+    ];
+    drawGeography(ctx, project);
+    if (!overview) {
+      const [x, y] = project(focus.lon, focus.lat);
+      ctx.beginPath();
+      ctx.arc(x, y, meta.radius_m * scale, 0, Math.PI * 2);
+      ctx.fillStyle = '#65946c12';
+      ctx.fill();
+      ctx.strokeStyle = '#597b647a';
+      ctx.setLineDash([3, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
-    for (let y = top + step; y < bottom; y += step) {
-      ctx.moveTo(left, y);
-      ctx.lineTo(right, y);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = '#93ae95';
-    ctx.strokeRect(left, top, right - left, bottom - top);
-    ctx.strokeStyle = '#426256';
-    ctx.lineWidth = 2;
+    const scaleMeters = overview ? 500 : 100;
+    const scaleWidth = scaleMeters * scale;
+    ctx.strokeStyle = '#496456';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(16, height - 33);
-    ctx.lineTo(16 + step, height - 33);
+    ctx.moveTo(18, height - 32);
+    ctx.lineTo(18, height - 36);
+    ctx.lineTo(18 + scaleWidth, height - 36);
+    ctx.lineTo(18 + scaleWidth, height - 32);
     ctx.stroke();
     ctx.font = '12px system-ui';
-    ctx.fillStyle = '#426256';
-    ctx.fillText('500 м', 16, height - 17);
+    ctx.fillStyle = '#405b4d';
+    ctx.fillText(`${scaleMeters} м`, 18, height - 17);
+    const activeId = selected || destination?.id;
     for (const station of stations.values()) {
       const marker = markerById.get(station.id);
+      marker.hidden = !overview && !withinRadius(station, focus);
+      if (marker.hidden) continue;
       const [x, y] = project(station.lon, station.lat);
       marker.style.left = `${x}px`;
       marker.style.top = `${y}px`;
+      marker.tabIndex = !overview || station.id === activeId || marker.classList.contains('recommended') ? 0 : -1;
+    }
+    map.dataset.overview = String(overview);
+    mapOverview.hidden = !focus;
+    mapOverview.setAttribute('aria-pressed', String(showArea));
+    element('map-scope').textContent = overview ? 'Станции района' : `Радиус ${meta.radius_m} м`;
+    mapTarget.hidden = overview || !destination;
+    if (!mapTarget.hidden) {
+      const [x, y] = project(destination.lon, destination.lat);
+      mapTarget.style.left = `${x}px`;
+      mapTarget.style.top = `${y}px`;
+      mapTarget.textContent = 'Привезти велосипеды';
     }
   }
 
@@ -182,89 +237,136 @@ function setup({meta, areas, external_validation: externalValidation}) {
 
   function renderMap(availability, picks, cooling) {
     const issued = new Set(picks.map(item => item.id));
+    const activeId = selected || destination?.id;
     for (const [id, marker] of markerById) {
       const station = stations.get(id);
       const bikes = availability.get(id);
       const status = bikes === 0 ? 'empty' : bikes == null ? 'unknown' : bikes < 4 ? 'low' : 'normal';
       const recommendation = issued.has(id) ? ' recommended' : cooling.has(id) ? ' cooling' : '';
-      marker.className = `marker ${status}${recommendation}${id === selected ? ' selected' : ''}`;
-      marker.textContent = issued.has(id) ? '↗' : '';
-      marker.tabIndex = issued.has(id) || id === selected ? 0 : -1;
+      marker.className = `marker ${status}${recommendation}${id === activeId ? ' selected' : ''}${id === destination?.id ? ' destination' : ''}`;
       const label = `${station.name} · ${bikes == null ? 'статус недоступен' : `${bikes} вел.`}${issued.has(id) ? ' · заявка на выезд' : cooling.has(id) ? ' · пауза после заявки' : ''}`;
       marker.setAttribute('aria-label', label);
       marker.title = label;
     }
   }
 
-  function renderDetail(availability, picks, cooling) {
+  function renderDetail(availability, pick, cooling) {
     const detail = element('station-detail');
     const station = stations.get(selected);
-    if (!station) {
-      detail.replaceChildren(make('p', 'Выберите станцию на схеме или в списке.'));
-      return;
-    }
+    detail.hidden = !station || selected === pick?.id;
+    if (detail.hidden) return;
     const bikes = availability.get(selected);
-    const decision = picks.find(pick => pick.id === selected);
-    const rows = [make('strong', station.name), make('p', bikes == null ? 'Статус недоступен' : `Доступно велосипедов: ${bikes}`)];
-    if (decision) {
-      rows.push(make('p', `Доступных соседей в радиусе ${meta.radius_m} м: ${decision.alternatives}`), make('p', `Оценка падения остатка за 15 мин: ${plain(decision.drop)}`));
-      if (decision.unknown_neighbors) rows.push(make('p', `Соседей с неопределённым статусом: ${decision.unknown_neighbors}`));
-      if (decision.event_ts) rows.push(make('p', `До первого наблюдаемого нуля: ${plain(decision.lead_min)} мин`));
-    } else if (cooling.has(selected)) {
-      rows.push(make('p', `Предыдущая заявка в ${timeLabel(cooling.get(selected))}. Станция в паузе на ${meta.cooldown_min} мин.`, 'muted'));
+    const status = bikes == null ? 'Остаток на эту минуту неизвестен.' : `В наличии ${bikesLabel(bikes)}.`;
+    const rows = [make('strong', station.name), make('p', status)];
+    if (cooling.has(selected)) {
+      rows.push(make('p', `Сюда уже рекомендовали выезд в ${timeLabel(cooling.get(selected))}. Следующая заявка возможна через ${meta.cooldown_min} минут после предыдущей.`));
     }
     detail.replaceChildren(...rows);
   }
 
+  function archiveOutcome(pick) {
+    if (pick.event_ts) {
+      return `В ${timeLabel(pick.event_ts)} станцию впервые увидели пустой. После рекомендации прошло около ${Math.round(pick.lead_min)} мин.`;
+    }
+    if (pick.result === 'none') {
+      return `За ${meta.horizon_min} минут станцию пустой не видели.`;
+    }
+    return `В архиве мало снимков, чтобы узнать, опустела ли станция за следующие ${meta.horizon_min} минут.`;
+  }
+
+  function renderReadings(frame, stationId) {
+    const list = element('case-readings');
+    const horizon = Date.parse(frame.ts) + meta.horizon_min * 60000;
+    const readings = [];
+    for (let index = area.frames.indexOf(frame); index < area.frames.length; index += 1) {
+      const reading = area.frames[index];
+      if (Date.parse(reading.ts) > horizon) break;
+      const station = reading.availability.find(([id]) => id === stationId);
+      if (!station) continue;
+
+      const item = make('li');
+      const time = make('time', timeLabel(reading.ts));
+      time.dateTime = reading.ts;
+      item.append(time, make('strong', bikesLabel(station[1])));
+      readings.push(item);
+    }
+    list.replaceChildren(...readings);
+    list.hidden = readings.length < 2;
+  }
+
+  function renderCase(frame, pick, used) {
+    const when = `${dateLabel(frame.day)} ${frame.day.slice(0, 4)} · ${timeLabel(frame.ts)} · ${areaLabel(area)}`;
+    element('case-when').textContent = when;
+    element('case-title').textContent = pick ? stations.get(pick.id).name : 'На это время выезда нет';
+    element('case-follow-up').hidden = !pick;
+    const inputs = element('decision-inputs');
+    inputs.hidden = !pick;
+    const decision = element('case-decision');
+    const stock = element('case-stock');
+    stock.hidden = !pick;
+    element('case-rule').textContent = settings[ruleSelect.value].reason;
+    if (pick) {
+      decision.textContent = 'Привезти велосипеды';
+      stock.textContent = `На станции — ${bikesLabel(pick.bikes)}.`;
+      element('case-outcome').textContent = archiveOutcome(pick);
+      renderReadings(frame, pick.id);
+      const nearby = `Соседних станций с велосипедами в радиусе ${meta.radius_m} м — ${pick.alternatives}.`;
+      const drop = `Расчётное падение остатка за 15 минут — ${plain(pick.drop)}.`;
+      const unknown = pick.unknown_neighbors ? ` Не удалось проверить соседних станций — ${pick.unknown_neighbors}.` : '';
+      inputs.textContent = `${nearby} ${drop}${unknown}`;
+    } else {
+      decision.textContent = used >= Number(budgetSelect.value)
+        ? 'Выезды на эту смену закончились. Симулятор пропустил этот момент.'
+        : 'Симулятор пропустил этот момент при выбранном правиле и лимите.';
+    }
+    element('case-comparison').replaceChildren(...rules.map(rule => {
+      const row = make('div');
+      const [choice] = frame.picks[budgetSelect.value][rule];
+      const destination = choice ? stations.get(choice.id).name : 'Выезда нет';
+      row.append(make('dt', settings[rule].label), make('dd', destination));
+      return row;
+    }));
+  }
+
+  function neighboringPick(step) {
+    const index = area.frames.indexOf(currentFrame());
+    for (let i = index + step; i >= 0 && i < area.frames.length; i += step) {
+      const frame = area.frames[i];
+      if (picksAt(frame).length) return frame;
+    }
+  }
+
   function renderReplay() {
-    const frames = currentFrames();
     const frame = currentFrame();
     const picks = picksAt(frame);
+    const [pick] = picks;
     const availability = new Map(frame.availability);
     const {used, cooling} = priorDecisions(frame);
-    if (selected == null && picks.length) selected = picks[0].id;
-    element('time').value = timeLabel(frame.ts);
-    timeRange.setAttribute('aria-valuetext', timeLabel(frame.ts));
-    element('rule-summary').textContent = settings[ruleSelect.value].reason;
-    const shift = element('shift-status');
+    destination = pick ? stations.get(pick.id) : null;
+    const currentTime = timeLabel(frame.ts);
+    element('time').value = currentTime;
+    timeRange.setAttribute('aria-valuetext', `${currentTime} по Нью-Йорку`);
     const from = String(frame.shift).padStart(2, '0');
     const to = String((frame.shift + meta.shift_hours) % 24).padStart(2, '0');
-    shift.hidden = false;
-    shift.textContent = `Смена ${from}:00–${to}:00 · ${used + picks.length} / ${budgetSelect.value} заявок`;
-    const waiting = element('waiting');
-    waiting.hidden = Boolean(picks.length);
-    waiting.textContent = used >= Number(budgetSelect.value) ? 'Лимит этой смены исчерпан.' : 'На этом срезе заявок нет.';
-    pickList.replaceChildren(...picks.map(pick => {
-      const item = make('li');
-      const button = make('button', undefined, 'pick');
-      button.type = 'button';
-      button.dataset.station = pick.id;
-      button.setAttribute('aria-current', String(pick.id === selected));
-      const details = make('span');
-      const outcome = results[pick.result] || results.unknown;
-      details.append(make('strong', stations.get(pick.id).name), make('small', `${pick.bikes} вел. · ${pick.alternatives} доступных соседей`));
-      button.append(make('span', '↗', 'rank'), details, make('span', outcome.text, `outcome ${outcome.className}`));
-      item.append(button);
-      return item;
-    }));
-    stationSelect.value = selected || '';
+    element('shift-status').textContent = `Смена ${from}:00–${to}:00. Рекомендаций на выезд к этому времени — ${used + picks.length} из ${budgetSelect.value}.`;
+    stationSelect.value = selected || destination?.id || '';
+    renderCase(frame, pick, used);
     renderMap(availability, picks, cooling);
-    renderDetail(availability, picks, cooling);
-    const framePosition = Number(timeRange.value);
-    prevPick.disabled = !frames.slice(0, framePosition).some(item => picksAt(item).length);
-    nextPick.disabled = !frames.slice(framePosition + 1).some(item => picksAt(item).length);
+    drawMap();
+    renderDetail(availability, pick, cooling);
+    prevPick.disabled = !neighboringPick(-1);
+    nextPick.disabled = !neighboringPick(1);
   }
 
   function jumpToPick(step) {
+    const frame = neighboringPick(step);
+    if (!frame) return;
+    daySelect.value = frame.day;
     const frames = currentFrames();
-    for (let i = Number(timeRange.value) + step; i >= 0 && i < frames.length; i += step) {
-      if (picksAt(frames[i]).length) {
-        timeRange.value = String(i);
-        selected = null;
-        renderReplay();
-        return;
-      }
-    }
+    timeRange.max = String(frames.length - 1);
+    timeRange.value = String(frames.indexOf(frame));
+    selected = null;
+    renderReplay();
   }
 
   function metricLine(list, label, value) {
@@ -390,7 +492,6 @@ function setup({meta, areas, external_validation: externalValidation}) {
     if (!button) return;
     selected = button.dataset.station;
     renderReplay();
-    if (event.currentTarget === pickList) pickList.querySelector('[aria-current=true]')?.focus({preventScroll: true});
   }
 
   element('dev-window').textContent = dateWindow(meta.development_days);
@@ -398,8 +499,10 @@ function setup({meta, areas, external_validation: externalValidation}) {
   element('horizon').textContent = `${meta.min_lead_min}–${meta.horizon_min} минут`;
   element('study').hidden = false;
   element('content').hidden = false;
+  element('map-source').hidden = !geography.length;
   areaSelect.addEventListener('change', updateArea);
   function updateScenario() {
+    selected = null;
     renderReplay();
     updateResults();
   }
@@ -408,13 +511,19 @@ function setup({meta, areas, external_validation: externalValidation}) {
   ruleSelect.addEventListener('change', updateScenario);
   daySelect.addEventListener('change', () => chooseFirstPick());
   timeRange.addEventListener('input', () => { selected = null; renderReplay(); });
-  stationSelect.addEventListener('change', () => { selected = stationSelect.value; renderReplay(); });
+  stationSelect.addEventListener('change', () => {
+    selected = stationSelect.value || null;
+    if (selected && destination && !withinRadius(stations.get(selected), destination)) showArea = true;
+    renderReplay();
+  });
+  mapOverview.addEventListener('click', () => {
+    showArea = !showArea;
+    if (!showArea && selected && destination && !withinRadius(stations.get(selected), destination)) selected = null;
+    renderReplay();
+  });
   prevPick.addEventListener('click', () => jumpToPick(-1));
   nextPick.addEventListener('click', () => jumpToPick(1));
   markers.addEventListener('click', pickStation);
-  pickList.addEventListener('click', pickStation);
   new ResizeObserver(drawMap).observe(map);
   updateArea();
-  drawMap();
-  areaSelect.addEventListener('change', drawMap);
 }
