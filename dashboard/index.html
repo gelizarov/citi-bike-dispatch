@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Историческая проверка правил выезда к станциям Citi Bike при ограниченной пропускной способности.">
+  <meta name="description" content="Сколько заявок на пополнение станций Citi Bike можно сократить и сколько ранних предупреждений при этом потеряется.">
   <title>Пополнение станций Citi Bike</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
   <script defer src="geography.js"></script>
   <script defer src="operations.js"></script>
   <script defer src="app.js?v=2"></script>
@@ -16,26 +16,92 @@
     <div class="top-inner">
       <a class="brand" href="#overview">Citi Bike</a>
       <nav aria-label="Разделы">
-        <a href="#replay">Примеры</a>
         <a href="#november-results">Результаты</a>
+        <a href="#replay">Примеры</a>
         <a href="#method">Как считали</a>
       </nav>
     </div>
   </header>
   <main id="overview">
     <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title">Когда везти велосипеды на станцию</h1>
-      <p class="lede">На архиве Нью-Йорка проверили, куда отправлять бригаду при ограниченном числе выездов.</p>
+      <h1 id="page-title">Когда пополнять станции Citi Bike</h1>
+      <p class="lede">Сравнили два правила на архиве Нью-Йорка. Одно предлагает выезд, когда остался один велосипед. Второе учитывает риск дефицита.</p>
     </section>
-    <p id="load-error" class="empty-state" hidden>Экспорт симуляции недоступен. Команда для его сборки есть в <a href="../README.md">README</a>.</p>
-    <noscript><p class="empty-state">Для интерактивного симулятора нужен JavaScript. Результаты доступны в <a href="../reports/results.md">отчёте</a>.</p></noscript>
-    <div id="content" hidden>
-      <section id="replay" aria-label="Примеры выездов">
+    <section class="november" id="november-results" aria-labelledby="november-title">
+      <div class="section-title">
+        <h2 id="november-title">Что показала симуляция</h2>
+        <a href="../reports/tuning.md">Полный расчёт</a>
+      </div>
+      <p class="report-context">9–22 ноября 2026 · 42 смены в каждом из двух районов · до 10 заявок за смену</p>
+      <dl class="rule-comparison">
+        <div class="rule-metric">
+          <dt>Заявки, после которых станцию не видели пустой</dt>
+          <dd class="rule-period">В следующие 30 минут</dd>
+          <dd class="rule-series">
+            <span>По остатку</span><strong>595</strong>
+            <span class="rule-track" aria-hidden="true"><i style="--share: 100%"></i></span>
+          </dd>
+          <dd class="rule-series" data-risk>
+            <span>По риску</span><strong>157</strong>
+            <span class="rule-track" aria-hidden="true"><i style="--share: 26.39%"></i></span>
+          </dd>
+        </div>
+        <div class="rule-metric">
+          <dt>Дефициты с ранним предупреждением</dt>
+          <dd class="rule-period">Подтверждённый запас от 10 минут</dd>
+          <dd class="rule-series">
+            <span>По остатку</span><strong>67</strong>
+            <span class="rule-track" aria-hidden="true"><i style="--share: 100%"></i></span>
+          </dd>
+          <dd class="rule-series" data-risk>
+            <span>По риску</span><strong>35</strong>
+            <span class="rule-track" aria-hidden="true"><i style="--share: 52.24%"></i></span>
+          </dd>
+        </div>
+      </dl>
+      <p class="report-conclusion"><strong>Правило по риску снижает нагрузку на бригаду.</strong> При выборе по остатку удалось предупредить о большем числе дефицитов.</p>
+      <div class="report-actions">
+        <a class="report-next" href="#replay">Разобрать заявку <span aria-hidden="true">↓</span></a>
+        <details class="area-results">
+          <summary>Результаты по районам</summary>
+          <table>
+            <caption>По остатку → по риску</caption>
+            <thead>
+              <tr>
+                <th scope="col">Район и цель по нагрузке</th>
+                <th scope="col">Заявки без дефицита за смену, среднее</th>
+                <th scope="col">Эпизоды с запасом от 10 мин</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Нижний Манхэттен <small>Цель до 2 за смену в среднем</small></th>
+                <td>6,19 → 1,45</td>
+                <td>30 → 17</td>
+              </tr>
+              <tr>
+                <th scope="row">Джексон-Хайтс и Элмхёрст <small>Цель до 4 за смену в среднем</small></th>
+                <td>7,98 → 2,29</td>
+                <td>37 → 18</td>
+              </tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+    <section id="replay" aria-labelledby="replay-title">
+      <div class="section-title">
+        <h2 id="replay-title">Как выглядит одна заявка</h2>
+      </div>
+      <p class="replay-context">Примеры из архива за март 2024 года. Здесь видно, что симулятор знал в момент решения и что показали следующие снимки.</p>
+      <p id="load-error" class="empty-state" hidden>Примеры не загрузились. Команда для их сборки есть в <a href="../README.md">README</a>.</p>
+      <noscript><p class="empty-state">Для разбора примеров нужен JavaScript.</p></noscript>
+      <div id="content" hidden>
         <div class="dispatch">
           <div class="case-panel">
             <div class="case-content" aria-live="polite">
               <p class="case-when" id="case-when"></p>
-              <h2 id="case-title"></h2>
+              <h3 id="case-title"></h3>
               <dl class="case-story">
                 <div>
                   <dt>Рекомендация</dt>
@@ -107,86 +173,43 @@
           <p id="shift-status" class="muted"></p>
           <p id="decision-inputs" class="muted" hidden></p>
         </details>
-      </section>
-      <section class="november" id="november-results" aria-labelledby="november-title">
-        <div class="section-title">
-          <h2 id="november-title">Что меняется при выборе по риску</h2>
-          <a href="../reports/tuning.md">Полный расчёт</a>
-        </div>
-        <p class="result-context">Проверка 9–22 ноября 2026 · 42 смены на район · до 10 заявок за смену</p>
-        <dl class="result-pairs" aria-label="Сравнение правил по остатку и по риску">
-          <div>
-            <dt>Заявки без наблюдаемого дефицита за 30 минут</dt>
-            <dd>595<span class="sr-only"> по остатку, </span><span aria-hidden="true"> → </span>157<span class="sr-only"> по риску</span></dd>
-          </div>
-          <div>
-            <dt>Дефициты с предупреждением за 10 минут или раньше</dt>
-            <dd>67<span class="sr-only"> по остатку, </span><span aria-hidden="true"> → </span>35<span class="sr-only"> по риску</span></dd>
-          </div>
-        </dl>
-        <p>При ограниченной нагрузке правило по риску можно взять в пилот. Правило по остатку предупреждало о большем числе дефицитов.</p>
-        <details class="area-results">
-          <summary>Результаты по районам</summary>
-          <table>
-            <caption>По остатку → по риску</caption>
-            <thead>
-              <tr>
-                <th scope="col">Район и цель по нагрузке</th>
-                <th scope="col">Заявки без дефицита за смену, среднее</th>
-                <th scope="col">Эпизоды с запасом от 10 мин</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Нижний Манхэттен <small>Цель до 2 за смену в среднем</small></th>
-                <td>6,19 → 1,45</td>
-                <td>30 → 17</td>
-              </tr>
-              <tr>
-                <th scope="row">Джексон-Хайтс и Элмхёрст <small>Цель до 4 за смену в среднем</small></th>
-                <td>7,98 → 2,29</td>
-                <td>37 → 18</td>
-              </tr>
-            </tbody>
-          </table>
+        <details class="analysis-details">
+          <summary>Подробные результаты марта и октября</summary>
+          <section id="results" aria-labelledby="results-title">
+            <div class="section-title"><h2 id="results-title">Сравнение правил в марте</h2><a href="../reports/results.md">Подробный отчёт ↗</a></div>
+            <p class="result-context" id="result-context"></p>
+            <p class="scenario-summary" id="scenario-summary"></p>
+            <div class="comparison" id="metrics"></div>
+            <div class="capacity" id="capacity" hidden>
+              <h3>Охват при разных лимитах</h3>
+              <div class="capacity-scroll" id="capacity-table"></div>
+            </div>
+            <p class="muted footnote" id="result-note"></p>
+            <details class="study" id="study" hidden>
+              <summary>Периоды проверки</summary>
+              <dl>
+                <div><dt>Подбор параметров</dt><dd id="dev-window"></dd></div>
+                <div><dt>Проверка</dt><dd id="test-window"></dd></div>
+                <div><dt>Окно предупреждения</dt><dd id="horizon"></dd></div>
+              </dl>
+            </details>
+          </section>
+          <section id="external-validation" aria-labelledby="external-title" hidden>
+            <div class="section-title"><h2 id="external-title">Проверка в октябре</h2></div>
+            <p class="result-context" id="external-context" aria-live="polite"></p>
+            <div class="external-comparison" id="external-results"></div>
+            <p class="muted footnote" id="external-note"></p>
+          </section>
         </details>
-      </section>
-      <section id="method" aria-labelledby="method-title">
-        <div class="section-title">
-          <h2 id="method-title">Как считали</h2>
-          <a href="../reports/methodology.md">Подробная методика</a>
-        </div>
-        <p>Симулятор получал снимки, доступные к моменту решения. Затем мы проверяли, видели ли станцию пустой в следующие 30 минут. Пороги для ноябрьской проверки подобрали на октябрьских данных. Эффект реальных выездов можно измерить по журналу бригад.</p>
-      </section>
-      <details class="analysis-details">
-        <summary>Подробные результаты марта и октября</summary>
-        <section id="results" aria-labelledby="results-title">
-          <div class="section-title"><h2 id="results-title">Сравнение правил в марте</h2><a href="../reports/results.md">Подробный отчёт ↗</a></div>
-          <p class="result-context" id="result-context"></p>
-          <p class="scenario-summary" id="scenario-summary"></p>
-          <div class="comparison" id="metrics"></div>
-          <div class="capacity" id="capacity" hidden>
-            <h3>Охват при разных лимитах</h3>
-            <div class="capacity-scroll" id="capacity-table"></div>
-          </div>
-          <p class="muted footnote" id="result-note"></p>
-          <details class="study" id="study" hidden>
-            <summary>Периоды проверки</summary>
-            <dl>
-              <div><dt>Подбор параметров</dt><dd id="dev-window"></dd></div>
-              <div><dt>Проверка</dt><dd id="test-window"></dd></div>
-              <div><dt>Окно предупреждения</dt><dd id="horizon"></dd></div>
-            </dl>
-          </details>
-        </section>
-        <section id="external-validation" aria-labelledby="external-title" hidden>
-          <div class="section-title"><h2 id="external-title">Проверка в октябре</h2></div>
-          <p class="result-context" id="external-context" aria-live="polite"></p>
-          <div class="external-comparison" id="external-results"></div>
-          <p class="muted footnote" id="external-note"></p>
-        </section>
-      </details>
-    </div>
+      </div>
+    </section>
+    <section id="method" aria-labelledby="method-title">
+      <div class="section-title">
+        <h2 id="method-title">Как считали</h2>
+        <a href="../reports/methodology.md">Подробная методика</a>
+      </div>
+      <p>Симулятор выбирал станцию по снимкам, доступным в момент решения. Затем мы проверяли, видели ли её пустой в следующие 30 минут. Пороги для ноябрьской проверки подобрали на октябрьских данных. Эффект реальных выездов можно измерить по журналу бригад.</p>
+    </section>
   </main>
   <footer><span>Данные Citi Bike</span><span><a href="../README.md">Как воспроизвести</a> <a href="https://github.com/NYCComptroller/citi-bike-gbfs/tree/sample-data">Архив наблюдений ↗</a></span></footer>
 </body>
