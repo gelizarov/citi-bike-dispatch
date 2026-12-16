@@ -18,7 +18,8 @@
     if (className) item.className = className;
     return item;
   };
-  const labels = {empty: 'Уже пусто', queue: 'В очередь', wait: 'Подождать', off: 'Заявки отключены'};
+  const labels = {empty: 'Уже пусто', queue: 'В очередь', wait: 'Подождать',
+    inactive: 'Смена без заявок', off: 'Заявки отключены'};
   const areaSelect = byId('scenario-area');
   const goal = byId('scenario-goal');
   const clock = byId('observed-at');
@@ -52,6 +53,16 @@
   function showDecision(title, reason) {
     byId('decision').textContent = title;
     byId('reason').textContent = reason;
+  }
+
+  function schedule(hours) {
+    if (!hours.length) return 'Ни в одной смене станции не достигают порога.';
+    if (hours.length === 3) return 'Заявки возможны в любую смену.';
+    // One or two eight-hour shifts form a single interval, possibly across midnight.
+    const start = hours.find(hour => !hours.includes((hour + 16) % 24));
+    const end = (start + hours.length * 8) % 24;
+    const time = hour => String(hour).padStart(2, '0') + ':00';
+    return 'Заявки возможны только с ' + time(start) + ' до ' + time(end) + '.';
   }
 
   function updateTime() {
@@ -104,6 +115,9 @@
         ' Проверьте, остались ли выезды и прошло ли 30 минут с прошлой заявки.');
     } else if (state === 'wait') {
       showDecision('Пока подождать', 'Риск ' + risk + ' ниже порога ' + threshold + '. Проверьте остаток при следующем замере.');
+    } else if (state === 'inactive') {
+      showDecision('В эту смену заявок нет', 'Ни одна станция не проходит порог ' + threshold + '. ' +
+        schedule(window.CitiBikeRisk.eligibleShifts(area(), policy)) + ' Проверьте станцию вручную.');
     } else {
       showDecision('Заявки отключены', 'При выбранной цели правило пропускает все станции. Измените цель в разделе проверки модели.');
     }
@@ -111,7 +125,8 @@
     byId('math').hidden = false;
     const shifts = {0: '00:00–08:00', 8: '08:00–16:00', 16: '16:00–00:00'};
     byId('time-note').textContent = 'По последнему замеру в ' + times.latest + ' выбрана смена ' +
-      shifts[times.shift] + '. Первый замер нужен, чтобы определить, снизился ли запас. Скорость снижения в формулу не входит.';
+      shifts[times.shift] + '. Первый замер нужен, чтобы определить, снизился ли запас. Скорость снижения в формулу не входит.' +
+      (Number(gap.value) === 5 ? '' : ' Модель проверяли на замерах примерно через пять минут.');
     const mean = number(prior, 6);
     byId('numerator').textContent = number(k) + ' + ' + weight + ' × ' + mean;
     byId('denominator').textContent = number(n) + ' + ' + weight;
@@ -132,13 +147,19 @@
 
   function renderComparison() {
     const a = area();
-    const {goal: target, metrics, rule, met, cutoff} = scenario();
+    const policy = scenario();
+    const {metrics, rule, cutoff} = policy;
+    const hours = window.CitiBikeRisk.eligibleShifts(a, policy);
     const baseline = a.baseline;
     byId('period').textContent = a.name + ' · 9–22 ноября 2026 · ' + a.shifts + ' смены';
+    const activeMean = metrics.activeShifts > 0
+      ? ' В сменах с заявками (' + metrics.activeShifts + ' из ' + a.shifts + ') — ' +
+        number(metrics.false / metrics.activeShifts, 2) + '.'
+      : '';
     byId('goal-description').textContent = rule === 'none'
       ? 'При такой цели в октябре выбрали режим без заявок. В ноябре он не дал ни одного раннего предупреждения.'
-      : 'Порог ' + percent(cutoff) + '. В среднем за смену было ' + number(metrics.false / a.shifts, 2) +
-        ' заявки без дефицита при цели до ' + target + '. ' + (met ? 'Цель выполнена.' : 'Цель превышена.');
+      : 'Порог ' + percent(cutoff) + '. В среднем за все ' + a.shifts + ' смены — ' +
+        number(metrics.false / a.shifts, 2) + ' заявки без дефицита.' + activeMean;
     const cards = [
       ['Все заявки', 'issued', 'До 10 за восьмичасовую смену'],
       ['Заявки без дефицита', 'false', 'За 30 минут станцию не видели пустой'],
@@ -166,8 +187,9 @@
     const outcome = (count, noun) => 'на ' + number(Math.abs(count)) + ' ' + noun + (count > 0 ? ' меньше' : ' больше');
     byId('verdict').textContent = rule === 'none'
       ? 'Для работающей очереди выберите более мягкую цель.'
-      : 'По сравнению с правилом «остался один велосипед» — ' + outcome(saved, requests[ending.select(saved)]) +
-        ' и ' + outcome(lost, alerts[ending.select(lost)]) + '. Это симуляция по архиву, фактические выезды неизвестны.';
+      : 'За все ' + a.shifts + ' смены правило по риску дало ' + outcome(saved, requests[ending.select(saved)]) +
+        ' и ' + outcome(lost, alerts[ending.select(lost)]) + ', чем правило по остатку.' +
+        (hours.length < 3 ? ' ' + schedule(hours) : '');
   }
 
   function displayTable() {
@@ -197,12 +219,18 @@
     ranked = window.CitiBikeRisk.prioritize(records, area(), policy, times.shift);
     const selected = ranked.filter(r => r.state === 'queue').length;
     const empty = ranked.filter(r => r.state === 'empty').length;
+    const hours = window.CitiBikeRisk.eligibleShifts(area(), policy);
     const rule = policy.rule === 'none' ? 'Заявки отключены для этой цели.' : 'Порог ' + percent(policy.cutoff) + '.';
-    showDecision('В очередь — ' + selected + ' из ' + ranked.length,
-      rule + ' Уже пустых станций — ' + empty + '. Оценка не учитывает свободные выезды и предыдущие заявки.');
+    if (policy.rule === 'bucket' && !hours.includes(times.shift)) {
+      showDecision('В эту смену заявок нет', rule + ' ' + schedule(hours) +
+        ' Проверьте станции вручную. Уже пустых — ' + empty + '.');
+    } else {
+      showDecision('В очередь — ' + selected + ' из ' + ranked.length,
+        rule + ' Уже пустых станций — ' + empty + '. Оценка не учитывает свободные выезды и предыдущие заявки.');
+    }
     const original = records !== example || (areaSelect.value === 'manhattan' && clock.value === exampleTime && gap.value === exampleGap);
     byId('batch-file').textContent = original ? filename : 'Пример с изменёнными параметрами';
-    prepareExport(policy, times);
+    prepareExport(policy, times, hours);
     limit = 20;
     displayTable();
   }
@@ -233,13 +261,14 @@
     byId('overview').scrollIntoView();
   }
 
-  function prepareExport(policy, times) {
+  function prepareExport(policy, times, hours) {
     const link = byId('csv-download');
     if (link.href) URL.revokeObjectURL(link.href);
+    const inactive = labels.inactive + '. ' + schedule(hours) + ' Проверьте станцию вручную.';
     const csv = window.CitiBikeCSV.stringify([
       ['Станция', 'Было', 'Сейчас', 'Район', 'Первый замер (Нью-Йорк)', 'Последний замер (Нью-Йорк)', 'Интервал, мин', 'Цель за смену', 'Порог', 'Риск', 'Решение'],
       ...ranked.map(r => [r.name, r.before, r.now, area().name, times.previous, times.latest, gap.value, goal.value,
-        percent(policy.cutoff), percent(r.probability), labels[r.state]]),
+        percent(policy.cutoff), percent(r.probability), r.state === 'inactive' ? inactive : labels[r.state]]),
     ]);
     link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
     byId('csv-preview').value = csv.slice(1); // The BOM is only needed in the downloaded file.

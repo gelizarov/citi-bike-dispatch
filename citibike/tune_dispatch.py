@@ -151,6 +151,7 @@ def metrics_for(calls, shifts, events, opportunities, observed, threshold):
     if metrics["confirmed_caught"] > opportunities:
         raise ValueError("Подтверждённых эпизодов больше, чем доступных возможностей предупредить.")
     metrics.update({
+        "active_shifts": len({call.decision.shift for call in calls}),
         "confirmed_total": opportunities,
         "confirmed_recall": ratio(metrics["confirmed_caught"], opportunities),
         "confirmed_precision": ratio(metrics["confirmed_caught"], metrics["verified"]),
@@ -159,6 +160,12 @@ def metrics_for(calls, shifts, events, opportunities, observed, threshold):
         "without_confirmed_per_shift": ratio(metrics["issued"] - metrics["confirmed_caught"], len(shifts)),
     })
     return metrics
+
+
+def default_scenario(area):
+    """Choose the strictest active October policy without inspecting test outcomes."""
+    scenarios = sorted(area["scenarios"], key=lambda item: item["false_limit"])
+    return next((row for row in scenarios if row["policy"]["rule"] != "none"), scenarios[0])
 
 
 def best_policies(frames, episodes, tz, horizon, model):

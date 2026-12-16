@@ -1,0 +1,196 @@
+{
+  "source": "https://data.ctbk.dev/gbfs",
+  "archive_start_utc_date": "2026-11-23",
+  "archive_end_utc_date_inclusive": "2026-12-07",
+  "sampling_seconds": 300,
+  "raw_polls": 21631,
+  "selected_polls": 4320,
+  "retained_polls": 4320,
+  "observations": 2548800,
+  "mapped_stations": 590,
+  "earliest_observation_utc": "2026-11-23T00:01:19+00:00",
+  "latest_observation_utc": "2026-12-07T23:55:25+00:00",
+  "duckdb_version": "2.0.1",
+  "files": [
+    {
+      "file": "2026-11-23.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-23.parquet",
+      "bytes": 24532405,
+      "sha256": "1adbe4ea61287ca2c66229be037de56e816136418587c056639fb7ebef312c96"
+    },
+    {
+      "file": "2026-11-23-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-23.json",
+      "bytes": 1361484,
+      "sha256": "f3ac1976c31fc0ded3edc6a864afbf48dcad7a996aedd6b4b5df13dc13d54c01"
+    },
+    {
+      "file": "2026-11-24.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-24.parquet",
+      "bytes": 24845853,
+      "sha256": "ee3eb0aa7814bc79c683be83826b311a3567519f335a64ce4780aa365d378def"
+    },
+    {
+      "file": "2026-11-24-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-24.json",
+      "bytes": 1363298,
+      "sha256": "0a7424cfcc625617df31c4b5897782993738795f9f6449ec31a6e0d7b30ad554"
+    },
+    {
+      "file": "2026-11-25.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-25.parquet",
+      "bytes": 24974205,
+      "sha256": "d6e42bbadb02f788f7ed24fda483a971c7b67f93e069b4dc8d41e89aac1311c0"
+    },
+    {
+      "file": "2026-11-25-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-25.json",
+      "bytes": 1363562,
+      "sha256": "08b94e8e490ff9da274a14b153bd3598943b98b2181c4b5e4ebc4c2d495592a0"
+    },
+    {
+      "file": "2026-11-26.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-26.parquet",
+      "bytes": 24854965,
+      "sha256": "842181889802b58c44bb9642c6045007c478322b2cf1520480678bece31d1275"
+    },
+    {
+      "file": "2026-11-26-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-26.json",
+      "bytes": 1362277,
+      "sha256": "177f61b49031327b963c7e94a3b001392a4c230b7db0e169411b3f6499e97001"
+    },
+    {
+      "file": "2026-11-27.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-27.parquet",
+      "bytes": 24797825,
+      "sha256": "c058e75ea08293a0705fa058d66b38f2ca5c2f34a6a3df662510dc57b9724dcf"
+    },
+    {
+      "file": "2026-11-27-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-27.json",
+      "bytes": 1362014,
+      "sha256": "5db0166dbf37a67d87b68807346d7231a4ec22415f93b73e143291b75e4526c2"
+    },
+    {
+      "file": "2026-11-28.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-28.parquet",
+      "bytes": 24686418,
+      "sha256": "16de21b251360cb4b8e27cd89bab9ec363b63cc874f358eb0ef834e94a1f28dc"
+    },
+    {
+      "file": "2026-11-28-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-28.json",
+      "bytes": 1362015,
+      "sha256": "26f95d75ca5d539fcac5ed5ba4d04551acc2c6bc105b250465e874850497b170"
+    },
+    {
+      "file": "2026-11-29.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-29.parquet",
+      "bytes": 24926139,
+      "sha256": "53e948e3f971e143f4324f44a43f7b0dd5fbaa2d72fa5ba42b532b17635916c1"
+    },
+    {
+      "file": "2026-11-29-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-29.json",
+      "bytes": 1362015,
+      "sha256": "96d61b7c9d39d084fba0ac462ddf1e6bb18ceeeffd19e3c73f14afd0091be00f"
+    },
+    {
+      "file": "2026-11-30.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-11-30.parquet",
+      "bytes": 24855632,
+      "sha256": "13e99b15ed8f8319f8ebf60de7006a699b297f31c975c90f88e528e6a6764364"
+    },
+    {
+      "file": "2026-11-30-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-11-30.json",
+      "bytes": 1362015,
+      "sha256": "f6db7bc6b69e3617c25f30bbba52917496db0504230769180b2d15958258aa5b"
+    },
+    {
+      "file": "2026-12-01.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-01.parquet",
+      "bytes": 24843851,
+      "sha256": "89a4bee2aad33223a7db99a3f0ba89d08ed56154d7b241f822faf94baf9b4b2d"
+    },
+    {
+      "file": "2026-12-01-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-01.json",
+      "bytes": 1362013,
+      "sha256": "da9d22bf19496ab15afd430f6c51ca30397412c4b02bcd6e46af4fc37f004c8a"
+    },
+    {
+      "file": "2026-12-02.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-02.parquet",
+      "bytes": 25095838,
+      "sha256": "79b4ebfcb2d0a8210a23b49686f42aa294e72b31eb1fd9f22ddff17f05991dfb"
+    },
+    {
+      "file": "2026-12-02-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-02.json",
+      "bytes": 1363298,
+      "sha256": "3d88465efdc26c1ac4f91a2ea519bdd12470b942fcd9c463d72360c9814013f0"
+    },
+    {
+      "file": "2026-12-03.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-03.parquet",
+      "bytes": 24758736,
+      "sha256": "eb7436e772d0f7b76a268a33dd7257d1978f50d8f55f3ccba2682b12a42fe4ba"
+    },
+    {
+      "file": "2026-12-03-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-03.json",
+      "bytes": 1363298,
+      "sha256": "4f46f84acefe6c85175ab0bcf6781f8ece6dfa87ce764af00be869829fcf6152"
+    },
+    {
+      "file": "2026-12-04.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-04.parquet",
+      "bytes": 23724944,
+      "sha256": "b56d9195ae712456657e62a1263d50545e921a20a14beb062109191977ba04b3"
+    },
+    {
+      "file": "2026-12-04-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-04.json",
+      "bytes": 1363301,
+      "sha256": "2e5d7455b465093823c7be191934bfe4691c5e2ee9db6c4fd73b06c1813e337f"
+    },
+    {
+      "file": "2026-12-05.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-05.parquet",
+      "bytes": 14124357,
+      "sha256": "5f64bb396484fcaf27a6271a3d37d6d43fc715bdcb8608ce2275af4fc2bbb0c0"
+    },
+    {
+      "file": "2026-12-05-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-05.json",
+      "bytes": 1363777,
+      "sha256": "8a79def428fd606a11b3386d3e7e0593f0618c984b256fea7cedcaf0e97b3855"
+    },
+    {
+      "file": "2026-12-06.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-06.parquet",
+      "bytes": 14366423,
+      "sha256": "0dd08153d143bbfc0d766d92a19f6780fc3781240dc2529bb34d63b4d33c3eab"
+    },
+    {
+      "file": "2026-12-06-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-06.json",
+      "bytes": 1363776,
+      "sha256": "5c55812017a04c7830ee62b358e1315addc4bbd2e2a66e3c193f1399b6b4b334"
+    },
+    {
+      "file": "2026-12-07.parquet",
+      "url": "https://data.ctbk.dev/gbfs/status/2026-12-07.parquet",
+      "bytes": 13667584,
+      "sha256": "1ed1518abec6da226d2acfafcc47921b4ead2d644ab2b920b00a7c15eb4f63f1"
+    },
+    {
+      "file": "2026-12-07-info.json",
+      "url": "https://data.ctbk.dev/gbfs/info/2026-12-07.json",
+      "bytes": 1361963,
+      "sha256": "a2524f5eaf5578c4cee8cf5ef38c1c9b5e9099d6de61699c1f4e24937cc14bc1"
+    }
+  ]
+}

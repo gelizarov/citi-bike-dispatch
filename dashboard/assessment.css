@@ -58,6 +58,10 @@ select { min-height: 41px; font-size: 14px; font-weight: 460; padding: 7px 25px 
 .more { border-top: 1px solid var(--edge); font-size: 15px; }
 .more summary { padding: 15px 0; }
 .more p { margin: 0 0 16px; max-width: 81ch; }
+.day-results { width: 100%; max-width: 62ch; min-width: 0; margin: 0 0 17px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.day-results caption { padding: 0 0 6px; color: var(--muted); text-align: left; }
+.day-results :is(th, td) { min-width: 0; padding: 8px 4px; white-space: normal; border-bottom: 1px solid var(--edge); text-align: right; }
+.day-results th:first-child { text-align: left; }
 .example-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 18px 0 22px; }
 .example-pair p { margin: 6px 0; }
 #csv-error { color: #8e3329; }

@@ -182,7 +182,8 @@ window.CITI_BIKE_NOVEMBER = {
       "baseline": {
         "issued": 402,
         "false": 260,
-        "confirmed": 30
+        "confirmed": 30,
+        "activeShifts": 42
       },
       "scenarios": [
         {
@@ -193,7 +194,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 0,
             "false": 0,
-            "confirmed": 0
+            "confirmed": 0,
+            "activeShifts": 0
           }
         },
         {
@@ -204,7 +206,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 140,
             "false": 61,
-            "confirmed": 17
+            "confirmed": 17,
+            "activeShifts": 14
           }
         },
         {
@@ -215,7 +218,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 275,
             "false": 163,
-            "confirmed": 23
+            "confirmed": 23,
+            "activeShifts": 28
           }
         }
       ]
@@ -402,7 +406,8 @@ window.CITI_BIKE_NOVEMBER = {
       "baseline": {
         "issued": 420,
         "false": 335,
-        "confirmed": 37
+        "confirmed": 37,
+        "activeShifts": 42
       },
       "scenarios": [
         {
@@ -413,7 +418,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 0,
             "false": 0,
-            "confirmed": 0
+            "confirmed": 0,
+            "activeShifts": 0
           }
         },
         {
@@ -424,7 +430,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 0,
             "false": 0,
-            "confirmed": 0
+            "confirmed": 0,
+            "activeShifts": 0
           }
         },
         {
@@ -435,7 +442,8 @@ window.CITI_BIKE_NOVEMBER = {
           "metrics": {
             "issued": 140,
             "false": 96,
-            "confirmed": 18
+            "confirmed": 18,
+            "activeShifts": 14
           }
         }
       ]

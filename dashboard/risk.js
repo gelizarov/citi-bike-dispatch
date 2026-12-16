@@ -24,35 +24,50 @@
     }).format(date);
   }
 
-  // Same groups and comparison as model_from_risk and rank_policy in tune_dispatch.py.
-  function assess(area, scenario, hour, before, now) {
-    if (![before, now].every(x => Number.isSafeInteger(x) && x >= 0) || ![0, 8, 16].includes(hour)) {
+  const shifts = [0, 8, 16];
+  const estimate = ({prior, weight}, {k, n}) => n ? (k + weight * prior) / (n + weight) : prior;
+  // Compare complements to preserve exact ties with rank_policy in tune_dispatch.py.
+  const passes = (probability, cutoff) => 1 - probability <= 1 - cutoff;
+
+  function eligibleShifts({risk}, scenario) {
+    if (scenario.rule === 'none') return [];
+    if (scenario.rule !== 'bucket' || !Number.isFinite(scenario.cutoff)) {
+      throw new Error('Для этого сценария нет порога риска.');
+    }
+    return shifts.filter(hour => {
+      const groups = risk.groups.filter(group => group.hour === hour);
+      // Unseen combinations of four stock levels and two trends use the area prior.
+      return groups.some(group => passes(estimate(risk, group), scenario.cutoff)) ||
+        (groups.length < 8 && passes(risk.prior, scenario.cutoff));
+    });
+  }
+
+  function assess(area, scenario, hour, before, now, hours = eligibleShifts(area, scenario)) {
+    if (![before, now].every(x => Number.isSafeInteger(x) && x >= 0) || !shifts.includes(hour)) {
       throw new RangeError('Укажите два целых числа от нуля и время замера.');
     }
     if (!now) return {state: 'empty', probability: null};
-    const {prior, groups, weight} = area.risk;
-    const group = groups.find(g => g.bikes === Math.min(now, 4) &&
+    const group = area.risk.groups.find(g => g.bikes === Math.min(now, 4) &&
       g.falling === (before > now) && g.hour === hour);
     const {k = 0, n = 0} = group || {};
-    const probability = n ? (k + weight * prior) / (n + weight) : prior;
+    const probability = estimate(area.risk, {k, n});
     let state = 'off';
-    if (scenario.rule === 'bucket' && Number.isFinite(scenario.cutoff)) {
-      // Comparing the complements preserves exact ties at the Python cutoff.
-      state = 1 - probability <= 1 - scenario.cutoff ? 'queue' : 'wait';
-    } else if (scenario.rule !== 'none') {
-      throw new Error('Для этого сценария нет порога риска.');
+    if (scenario.rule === 'bucket') {
+      state = hours.includes(hour) ? (passes(probability, scenario.cutoff) ? 'queue' : 'wait') : 'inactive';
     }
     return {k, n, probability, state};
   }
 
   function prioritize(rows, area, scenario, hour) {
-    const order = {queue: 0, empty: 1, wait: 2, off: 2};
-    return rows.map(row => ({...row, ...assess(area, scenario, hour, row.before, row.now)}))
+    const order = {queue: 0, empty: 1, wait: 2, off: 2, inactive: 2};
+    const hours = eligibleShifts(area, scenario);
+    return rows.map(row => ({...row, ...assess(area, scenario, hour, row.before, row.now, hours)}))
       .sort((a, b) => order[a.state] - order[b.state] || b.probability - a.probability ||
         a.now - b.now || Math.max(0, b.before - b.now) - Math.max(0, a.before - a.now) ||
         a.name.localeCompare(b.name, 'ru'));
   }
 
-  if (typeof window !== 'undefined') window.CitiBikeRisk = {assess, prioritize, measurements, newYorkTime};
-  if (typeof module !== 'undefined' && module.exports) module.exports = {assess, prioritize, measurements, newYorkTime};
+  const api = {assess, prioritize, measurements, newYorkTime, eligibleShifts};
+  if (typeof window !== 'undefined') window.CitiBikeRisk = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

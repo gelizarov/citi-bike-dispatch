@@ -10,7 +10,7 @@ from pathlib import Path
 from .analytics import ROOT, write_text
 from .dispatch import SHIFT_HOURS
 from .report import local_period
-from .tune_dispatch import PRIOR_WEIGHT, model_from_risk, risk_thresholds
+from .tune_dispatch import PRIOR_WEIGHT, default_scenario, model_from_risk, risk_thresholds
 
 
 def days(data, field):
@@ -26,6 +26,8 @@ def check_metrics(row, dispatch_cap):
     if (row['shifts'] <= 0 or not 0 <= row['false'] <= row['issued'] <= row['shifts'] * dispatch_cap
             or not 0 <= row['confirmed_caught'] <= min(row['confirmed_total'], row['issued'] - row['false'])):
         raise ValueError('Не сходятся заявки, подтверждённые эпизоды или квота выездов.')
+    if not 0 <= row['active_shifts'] <= min(row['issued'], row['shifts']) or row['issued'] > row['active_shifts'] * dispatch_cap:
+        raise ValueError('Число смен с заявками не сходится с квотой.')
     if abs(row['false'] / row['shifts'] - row['false_per_shift']) > 1e-8:
         raise ValueError('Не сходится среднее число заявок за смену.')
 
@@ -83,32 +85,20 @@ def policy_label(policy, rules):
 
 
 def takeaway(tuning):
-    target = tuning['metadata']['false_limits'][1]
-    choices = []
-    selected = []
-    for area in tuning['areas']:
-        feasible = [row for row in area['scenarios']
-                    if row['test']['false_limit_met'] and row['test']['confirmed_caught'] > 0]
-        if feasible:
-            tighter = [row for row in feasible if row['false_limit'] <= target]
-            winner = max(tighter or feasible, key=lambda row: (row['test']['confirmed_caught'], -row['test']['issued']))
-            metrics = winner['test']
-            baseline = area['baseline']
-            selected.append((baseline, metrics))
-            average = f'{metrics["false_per_shift"]:.2f}'.replace('.', ',')
-            choices.append(f'**{area["name"]}.** При цели {winner["false_limit"]} получилось в среднем '
-                           f'{average} заявки без дефицита за смену. Подтверждённый запас времени был у '
-                           f'{metrics["confirmed_caught"]} эпизодов при {metrics["issued"]} заявках. '
-                           f'У исходного правила — {baseline["confirmed_caught"]} эпизодов при {baseline["issued"]} заявках.')
-    if not choices:
-        return 'На ноябрьской проверке ни один из проверенных режимов не дал подтверждённых эпизодов при соблюдении цели.'
-    if len(selected) == len(tuning['areas']):
-        previous_false = sum(baseline['false'] for baseline, _ in selected)
-        tuned_false = sum(metrics['false'] for _, metrics in selected)
-        previous_confirmed = sum(baseline['confirmed_caught'] for baseline, _ in selected)
-        tuned_confirmed = sum(metrics['confirmed_caught'] for _, metrics in selected)
-        choices.append(f'В сумме число заявок без дефицита изменилось с **{previous_false} до {tuned_false}**. '
-                       f'Число эпизодов с подтверждённым запасом изменилось с **{previous_confirmed} до {tuned_confirmed}**.')
+    choices = [
+        '**Почему стало меньше заявок?** В выбранных режимах порог проходят только станции в дневную смену '
+        '(08:00–16:00). Чтобы отделить расписание от отбора станций, я [повторил сравнение в одни и те же часы](comparison.md). '
+        'Средние в таблице ниже учитывают все смены, включая смены без заявок.'
+    ]
+    for area in tuning["areas"]:
+        selected = default_scenario(area)
+        result = selected["test"]
+        active = result["active_shifts"]
+        if active:
+            average = f'{result["false"] / active:.2f}'.replace(".", ",")
+            choices.append(f'**{area["name"]}.** Цель до {selected["false_limit"]} в среднем за смену. '
+                           f'Заявки были в {active} сменах из {result["shifts"]}. '
+                           f'В среднем на смену с заявками пришлось {average} заявки без наблюдаемого дефицита.')
     return '\n\n'.join(choices)
 
 
@@ -185,6 +175,7 @@ def dashboard_metrics(metrics):
         'issued': metrics['issued'],
         'false': metrics['false'],
         'confirmed': metrics['confirmed_caught'],
+        'activeShifts': metrics['active_shifts'],
     }
 
 

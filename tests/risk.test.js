@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {assess, prioritize} = require('../dashboard/risk.js');
+const {assess, eligibleShifts, prioritize} = require('../dashboard/risk.js');
 const {parse, stringify} = require('../dashboard/batch.js');
 
 const dashboard = file => fs.readFileSync(path.join(__dirname, '../dashboard', file), 'utf8');
@@ -39,10 +39,33 @@ test('All 48 groups use the area prior and each scenario applies its own rule', 
         const expected = (k + weight * prior) / (n + weight);
         assert.equal(result.probability, expected);
         const passes = expected + Number.EPSILON >= policy.cutoff;
-        assert.equal(result.state, policy.rule === 'none' ? 'off' : passes ? 'queue' : 'wait');
+        const canQueue = groups.some(g => g.hour === hour &&
+          (g.k + weight * prior) / (g.n + weight) + Number.EPSILON >= policy.cutoff);
+        const state = policy.rule === 'none' ? 'off' : passes ? 'queue' : canQueue ? 'wait' : 'inactive';
+        assert.equal(result.state, state);
       }
     }
   }
+});
+
+test('A shift below the cutoff is distinct from waiting for a station and disabling all calls', () => {
+  for (const area of areas) {
+    const policy = active(area);
+    assert.deepEqual(eligibleShifts(area, policy), [8]);
+    assert.equal(assess(area, policy, 8, 2, 1).state, 'wait');
+    assert.equal(assess(area, policy, 16, 1, 1).state, 'inactive');
+    assert.equal(assess(area, area.scenarios[0], 16, 1, 1).state, 'off');
+    const rows = [...parse(dashboard('example.csv')), {name: 'Empty', before: 1, now: 0}];
+    assert.deepEqual(prioritize(rows, area, policy, 0).map(r => r.state), ['empty', 'inactive', 'inactive']);
+  }
+  assert.deepEqual(eligibleShifts(manhattan, manhattan.scenarios[2]), [8, 16]);
+});
+
+test('Unknown combinations can still reach a cutoff equal to the prior', () => {
+  const risk = {groups: [], prior: 0.1, weight: 120};
+  const policy = {rule: 'bucket', cutoff: risk.prior};
+  assert.deepEqual(eligibleShifts({risk}, policy), [0, 8, 16]);
+  assert.equal(assess({risk}, policy, 16, 4, 3).state, 'queue');
 });
 
 test('The workload target affects the decision, not the forecast', () => {
