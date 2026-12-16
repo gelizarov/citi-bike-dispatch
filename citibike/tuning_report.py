@@ -1,4 +1,4 @@
-"""Build the dispatch threshold report from the two replay exports."""
+"""Build the dispatch threshold report and dashboard export from the two replays."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from datetime import date
 from pathlib import Path
 
 from .analytics import ROOT, write_text
+from .dispatch import SHIFT_HOURS
 from .report import local_period
+from .tune_dispatch import PRIOR_WEIGHT, model_from_risk, risk_thresholds
 
 
 def days(data, field):
@@ -178,17 +180,82 @@ def report_text(tuning, diagnostics):
     return '\n'.join(lines)
 
 
+def dashboard_metrics(metrics):
+    return {
+        'issued': metrics['issued'],
+        'false': metrics['false'],
+        'confirmed': metrics['confirmed_caught'],
+    }
+
+
+def dashboard_risk(area):
+    risk = area.get('risk')
+    if not isinstance(risk, dict) or not isinstance(risk.get('groups'), list) or not risk['groups']:
+        raise ValueError('Нет октябрьских групп риска. Повтори расчёт через citibike.tune_dispatch.')
+    prior = risk.get('prior')
+    if (type(prior) not in (int, float) or not 0 <= prior <= 1
+            or type(risk.get('weight')) is not int or risk['weight'] != PRIOR_WEIGHT):
+        raise ValueError('Некорректны средний риск района или вес сглаживания.')
+    for row in risk['groups']:
+        if (not isinstance(row, dict) or type(row.get('falling')) is not bool
+                or any(type(row.get(field)) is not int for field in ('bikes', 'hour', 'n', 'k'))
+                or not 1 <= row['bikes'] <= 4 or row['hour'] not in range(0, 24, SHIFT_HOURS)
+                or row['n'] <= 0 or not 0 <= row['k'] <= row['n']):
+            raise ValueError('Некорректная группа риска. Проверь остаток, динамику, смену и число наблюдений.')
+    if prior != sum(row['k'] for row in risk['groups']) / sum(row['n'] for row in risk['groups']):
+        raise ValueError('Средний риск района не совпадает с долей по всем группам.')
+    model = model_from_risk(risk)
+    if len(model[1]) != len(risk['groups']):
+        raise ValueError('В модели повторяется группа риска.')
+    thresholds = risk_thresholds(model)
+    for scenario in area['scenarios']:
+        policy = scenario['policy']
+        threshold = policy.get('threshold')
+        if policy['rule'] == 'bucket' and (type(threshold) not in (int, float) or threshold not in thresholds):
+            raise ValueError('Порог сценария не совпадает с октябрьской моделью риска.')
+    return risk
+
+
+def dashboard_text(tuning):
+    areas = [
+        {
+            'id': area['id'],
+            'name': area['name'],
+            'shifts': area['baseline']['shifts'],
+            'opportunities': area['baseline']['confirmed_total'],
+            'risk': dashboard_risk(area),
+            'baseline': dashboard_metrics(area['baseline']),
+            'scenarios': [
+                {
+                    'goal': row['false_limit'],
+                    'rule': row['policy']['rule'],
+                    'cutoff': 1 - row['policy']['threshold'] if row['policy']['rule'] == 'bucket' else None,
+                    'met': row['test']['false_limit_met'],
+                    'metrics': dashboard_metrics(row['test']),
+                }
+                for row in area['scenarios']
+            ],
+        }
+        for area in tuning['areas']
+    ]
+    payload = json.dumps({'areas': areas}, ensure_ascii=False, indent=2, allow_nan=False).replace('<', '\\u003c')
+    return f'window.CITI_BIKE_NOVEMBER = {payload};\n'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--metrics', type=Path, default=ROOT / 'build' / 'tuning-metrics.json')
     parser.add_argument('--diagnostics', type=Path, default=ROOT / 'build' / 'tuning-diagnostics.json')
     parser.add_argument('--output', type=Path, default=ROOT / 'reports' / 'tuning.md')
+    parser.add_argument('--dashboard', type=Path, default=ROOT / 'dashboard' / 'november.js')
     args = parser.parse_args()
     tuning = json.loads(args.metrics.read_text(encoding='utf-8'))
     diagnostics = json.loads(args.diagnostics.read_text(encoding='utf-8'))
     validate(tuning, diagnostics)
+    dashboard = dashboard_text(tuning)
     write_text(args.output, report_text(tuning, diagnostics))
-    print(f'Отчёт сохранён в {args.output}')
+    write_text(args.dashboard, dashboard)
+    print(f'Отчёт сохранён в {args.output}\nДанные для выбора сценария сохранены в {args.dashboard}')
 
 
 if __name__ == '__main__':

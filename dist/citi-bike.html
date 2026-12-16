@@ -1,0 +1,1545 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Проверьте, пройдёт ли станция Citi Bike порог для пополнения. Оценка по двум замерам или по списку из CSV.">
+  <title>Оценка станции · Citi Bike</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #1d2925;
+  --muted: #52605a;
+  --paper: #f9faf7;
+  --card: #fff;
+  --edge: #d7ded6;
+  --accent: #24513c;
+  --lime: #d8efa6;
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); background: var(--paper); }
+[hidden] { display: none !important; }
+a { color: var(--accent); text-underline-offset: .23em; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid #28775e; outline-offset: 3px; }
+.skip { position: absolute; z-index: 8; top: 10px; left: 10px; padding: 8px; background: var(--card); transform: translateY(-150%); }
+.skip:focus { transform: none; }
+.top { border-bottom: 1px solid var(--edge); }
+.top-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 1072px; margin: auto; padding: 13px 24px; }
+.brand { color: var(--accent); font-size: 18px; font-weight: 780; letter-spacing: -.035em; text-decoration: none; white-space: nowrap; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; }
+nav a { color: var(--ink); font-size: 13px; text-decoration: none; }
+nav a:hover { color: var(--accent); text-decoration: underline; }
+main { max-width: 1072px; margin: auto; padding: 0 24px; }
+
+h1 { margin: 0; font-size: clamp(29px, 4vw, 42px); line-height: 1.15; letter-spacing: -.04em; }
+section { scroll-margin-top: 20px; }
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.section-title h2 { margin: 0; letter-spacing: -.02em; font-size: clamp(19px, 2.7vw, 25px); }
+.section-title p, .section-title a { margin: 0; color: var(--muted); font-size: 13px; }
+.dispatch, .capacity, .metric { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; }
+.setup { margin-top: 10px; padding: 6px 0; font-size: 14px; }
+.setup[open] { padding-block: 9px 13px; }
+summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+#shift-status, #decision-inputs { margin: 8px 0 0; }
+label { min-width: 0; color: var(--muted); font-size: 13px; font-weight: 650; }
+select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid #aebfb0;
+  border-radius: 7px;
+}
+.controls input { display: block; width: 100%; min-height: 24px; accent-color: var(--accent); margin: 4px 0 0; }
+#time { float: right; color: var(--ink); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.time-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 21px;
+}
+.time-actions button {
+  min-height: 42px;
+  padding: 6px 13px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.time-actions button:hover:not(:disabled) { text-decoration: underline; }
+.time-actions button:disabled { color: var(--muted); opacity: .7; }
+#prev-pick { margin-right: auto; }
+#prev-pick:disabled { display: none; }
+#next-pick:not(:disabled) { color: var(--card); background: var(--accent); }
+#next-pick:hover:not(:disabled) { background: #193e2d; text-decoration: none; }
+
+.dispatch {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 1.48fr);
+  grid-template-areas: "case map";
+  overflow: hidden;
+}
+.case-panel { grid-area: case; }
+.map-panel { grid-area: map; min-width: 0; border-left: 1px solid var(--edge); }
+.map { position: relative; height: 386px; background: #e2ece9; overflow: hidden; }
+.map canvas, #markers { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-tools { position: absolute; inset: 12px 12px auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none; }
+.map-tools > * { padding: 6px 11px; border: 1px solid #335c4429; border-radius: 6px; background: var(--card); color: var(--accent); font-size: 12px; font-weight: 650; }
+.map-tools button { pointer-events: auto; min-height: 34px; }
+.map-tools button:hover { border-color: var(--accent); }
+.map-tools button[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--card); }
+#map-target { position: absolute; z-index: 4; transform: translate(-50%, 23px); padding: 4px 9px; border-radius: 5px; background: var(--accent); color: var(--card); font-size: 12px; font-weight: 650; white-space: nowrap; pointer-events: none; }
+.marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+}
+.marker::before { content: ''; width: 8px; height: 8px; border: 1px solid #fff; border-radius: inherit; background: var(--dot); }
+.marker:hover, .marker:focus-visible, .marker.selected { z-index: 3; }
+.marker:hover::before, .marker:focus-visible::before, .marker.selected::before { width: 12px; height: 12px; box-shadow: 0 0 0 1px var(--accent); }
+.map[data-overview=true] .marker:not(.selected, .recommended, .cooling, :hover, :focus-visible)::before { width: 5px; height: 5px; border: 0; }
+.normal { --dot: #799588; }
+.low { --dot: #b27615; }
+.empty { --dot: #a84b55; }
+.unknown { --dot: #a0a9a4; }
+.cooling { --dot: #688894; }
+.chosen, .recommended { --dot: var(--lime); }
+.marker.recommended { z-index: 4; }
+.marker.recommended::before { width: 13px; height: 13px; border: 2px solid var(--accent); }
+.marker.destination { z-index: 5; width: 36px; height: 36px; }
+.marker.destination::before { width: 16px; height: 16px; border: 3px solid var(--accent); box-shadow: 0 0 0 4px #eff4dc, 0 0 0 6px #325d4840; }
+.map-footer { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; padding: 8px 13px; font-size: 12px; }
+.map-footer a { flex: 0 0 auto; color: var(--muted); }
+.legend { padding: 7px 0 3px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 13px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--dot); }
+.dot.chosen { border: 1px solid var(--accent); }
+
+.case-panel { min-width: 0; padding: clamp(17px, 3vw, 31px); }
+.case-when { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+#case-title { margin: 0; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.12; letter-spacing: -.032em; text-wrap: balance; overflow-wrap: anywhere; }
+.case-story { margin: 17px 0 0; }
+.case-story div + div { margin-top: 15px; }
+.case-story dt { font-size: 13px; font-weight: 720; }
+.case-story dd { margin: 3px 0 0; font-size: 15px; }
+#case-decision { color: var(--accent); font-size: 19px; line-height: 1.25; letter-spacing: -.015em; }
+#case-stock { display: block; margin-top: 2px; color: var(--muted); }
+#case-outcome { margin: 0; }
+.case-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.case-readings li {
+  display: grid;
+  min-width: 88px;
+  padding: 4px 10px 0 0;
+  border-top: 2px solid #92ad96;
+  font-size: 12px;
+}
+.case-readings li + li { padding-left: 10px; border-left: 1px solid var(--edge); }
+.case-readings time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.other-rules { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: 13px; }
+.other-rules p { margin: 7px 0; }
+.other-rules dl { margin: 0; }
+.other-rules dl div { padding: 6px 0; border-top: 1px solid var(--edge); }
+.other-rules dt { color: var(--muted); }
+.other-rules dd { margin: 0; font-weight: 620; }
+.muted { color: var(--muted); font-size: 13px; }
+.empty-state { margin: 0; padding: 11px; border: 1px dashed #9db19e; border-radius: 8px; color: var(--muted); font-size: 13px; }
+#station-detail { padding: 8px 13px; border-bottom: 1px solid var(--edge); font-size: 13px; }
+#station-detail p { margin: 0; }
+
+.replay-context { color: var(--muted); font-size: 15px; max-width: 77ch; margin: 12px 0 24px; }
+#replay { padding: 32px 0 22px; }
+.analysis-details { margin: 19px 0 25px; }
+#results { margin: 16px 0 22px; }
+.result-context { margin: -5px 0 14px; color: var(--muted); font-size: 13px; }
+.scenario-summary { margin: 0 0 12px; font-size: 13px; }
+.study { color: var(--muted); font-size: 13px; }
+.study summary { width: fit-content; color: var(--accent); cursor: pointer; }
+.study dl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0 0; }
+.study dd { margin: 0; color: var(--ink); font-weight: 650; }
+.comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.capacity h3, .metric h3 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.metric { min-width: 0; padding: 13px; }
+.metric[data-selected=true] { border-color: #709583; }
+.metric-value { display: block; margin: 8px 0 4px; color: var(--accent); font-size: clamp(26px, 4vw, 34px); font-weight: 730; letter-spacing: -.035em; line-height: 1.03; font-variant-numeric: tabular-nums; }
+.metric-caption { margin: 0; color: var(--muted); font-size: 13px; }
+.metric-details { margin: 13px 0 0; padding-top: 8px; border-top: 1px solid var(--edge); font-size: 12px; }
+.metric-details div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.metric-details dt { color: var(--muted); }
+.metric-details dd { flex: 0 0 auto; margin: 0; font-weight: 710; font-variant-numeric: tabular-nums; }
+.capacity { min-width: 0; padding: 17px; margin-top: 14px; }
+.capacity-scroll { max-width: 100%; margin-top: 5px; overflow-x: auto; }
+table { width: 100%; min-width: 480px; border-collapse: collapse; text-align: left; font-size: 13px; }
+caption { padding: 3px 0 9px; text-align: left; color: var(--muted); }
+th, td { padding: 6px 7px; }
+thead th { color: var(--muted); border-bottom: 1px solid var(--edge); text-align: left; }
+tbody td { font-variant-numeric: tabular-nums; }
+tbody tr[data-selected=true] { background: #e9f1e4; }
+#external-validation { margin: 22px 0; }
+.external-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.external-area { min-width: 0; padding: 17px; border: 1px solid var(--edge); border-radius: 13px; background: var(--card); }
+.external-area h3 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.external-area p { margin: 3px 0 11px; }
+.external-table { min-width: 0; table-layout: fixed; }
+.external-table thead th:first-child { width: 52%; }
+.external-table th, .external-table td { padding: 6px 5px; overflow-wrap: anywhere; }
+.external-table tbody th { font-weight: 670; }
+.external-table tr + tr td, .external-table tr + tr th { border-top: 1px solid var(--edge); }
+.footnote { line-height: 1.65; }
+footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 auto; padding: 19px 24px; max-width: 1072px; border-top: solid 1px var(--edge); font-size: 13px; color: var(--muted); }
+footer a { margin-right: 10px; }
+
+@media (max-width: 760px) {
+  .dispatch {
+    grid-template-columns: 1fr;
+    grid-template-areas: "case" "map";
+  }
+  .map-panel { border-top: 1px solid var(--edge); border-left: 0; }
+  .map { height: clamp(292px, 56vw, 350px); }
+}
+@media (max-width: 680px) {
+  .top-inner { padding: 10px 16px; }
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+  .controls > .control-wide, .time-control { grid-column: 1 / -1; }
+  .controls select, .time-actions button { min-height: 40px; }
+  .controls select { font-size: 16px; }
+  .comparison, .external-comparison { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  main { padding: 0 16px; }
+  nav { gap: 4px 10px; }
+  nav a { font-size: 12px; }
+  .section-title { align-items: flex-start; }
+  .section-title p { text-align: right; }
+  .case-panel { padding: 16px; }
+  .capacity, .external-area, .metric { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.top { background: white; }
+.top-inner { min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 9px; font-size: 21px; }
+.brand::before { content: ""; width: 35px; height: 24px; background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjQ1MTNjIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiA8Y2lyY2xlIGN4PSI4LjUiIGN5PSIxNy41IiByPSI3Ii8+PGNpcmNsZSBjeD0iMzEuNSIgY3k9IjE3LjUiIHI9IjciLz4KIDxwYXRoIGQ9Ik04LjUgMTcuNSAxNSA3aDEyTDE5IDE3LjVIOC41bTExIDAtNy0xNG0tMyAwSDE2TTMxLjUgMTcuNSAyNSAxLjhoNiIvPgo8L3N2Zz4K") center/contain no-repeat; }
+nav { column-gap: 24px; }
+nav a { font-size: 14px; color: var(--muted); }
+nav [aria-current] { color: var(--accent); font-weight: 690; }
+@media (max-width: 640px) {
+  .top-inner { align-items: flex-start; flex-direction: column; gap: 7px; }
+  nav { width: 100%; gap: 6px 12px; justify-content: space-between; }
+  nav a { font-size: clamp(11px, 3.2vw, 14px); }
+  .brand { font-size: 18px; }
+  .brand::before { width: 29px; }
+}
+@media (max-width: 640px) {
+  .top-inner { flex-direction: row; align-items: center; min-height: 51px; }
+  nav { width: auto; gap: 14px; }
+  nav a[aria-current] { display: none; }
+}
+</style>
+  <style>
+:root { --tint: #e9f1e9; --ink: #172a22; --muted: #52635b; }
+.intro { padding: clamp(24px, 4vw, 43px) 0 24px; }
+.intro p { margin: 8px 0 0; color: var(--muted); }
+h2, h3 { margin: 0; line-height: 1.22; }
+h2 { font-size: clamp(21px, 3vw, 26px); letter-spacing: -.032em; }
+h3 { font-size: 16px; }
+p { text-wrap: pretty; }
+button { color: var(--accent); }
+.workbench { display: grid; grid-template-columns: 48% 52%; border: 1px solid #d2dcd3; border-radius: 14px; overflow: hidden; background: white; }
+.inputs, .answer { min-width: 0; padding: clamp(18px, 3vw, 32px); }
+.switch { display: flex; gap: 22px; border-bottom: 1px solid var(--edge); margin-bottom: 21px; }
+.switch button { border: 0; font-size: 15px; padding: 0 0 12px; background: none; font-weight: 580; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.switch button[aria-pressed=true] { border-color: var(--accent); font-weight: 720; color: var(--accent); }
+label { font-size: 14px; color: var(--ink); font-weight: 600; }
+select { min-height: 41px; font-size: 14px; font-weight: 460; padding: 7px 25px 7px 10px; text-overflow: ellipsis; border-color: #bfcac0; }
+.location { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 38%); gap: 14px; }
+.counts { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; margin: 18px 0 0; }
+.counts > span { align-self: end; line-height: 52px; font-size: 22px; color: var(--muted); }
+.stepper { display: flex; margin-top: 5px; border: 1px solid #bfcac0; border-radius: 8px; overflow: hidden; }
+.stepper button { width: 42px; flex-shrink: 0; padding: 0; border: 0; background: white; font-size: 22px; }
+.stepper button:hover { background: var(--tint); }
+.stepper input { appearance: textfield; -moz-appearance: textfield; border: 0; width: 100%; min-width: 0; height: 51px; color: var(--ink); padding: 0; text-align: center; font-weight: 660; font-size: 23px; font-variant-numeric: tabular-nums; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.stepper :focus-visible { outline-offset: -3px; }
+.hint { color: var(--muted); font-size: 13px; margin: 9px 0 0; }
+.link { font-size: 14px; padding: 0; border: 0; background: transparent; text-align: left; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #8da296; font-weight: 600; }
+.link:hover { text-decoration-color: currentColor; }
+#contrast { margin-top: 15px; }
+.answer { background: var(--tint); border-left: 1px solid #d2dcd3; }
+.caption { margin: 0 0 7px; font-size: 14px; font-weight: 600; color: var(--muted); }
+#decision { font-size: clamp(25px, 3.2vw, 32px); line-height: 1.17; color: #18472f; }
+#reason { margin: 9px 0 0; max-width: 46ch; font-size: 16px; }
+.calculation { border-top: 1px solid #c6d6c9; margin: 19px 0 12px; padding-top: 18px; }
+.fraction-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.fraction-line strong { font-size: 20px; letter-spacing: -.025em; color: #18472f; }
+.fraction { font-size: 15px; line-height: 1.35; display: inline-grid; text-align: center; }
+.fraction span { padding: 2px 6px; }
+.fraction span:first-child { border-bottom: 1px solid currentColor; }
+#evidence, #formula-detail p, #batch-inputs, #batch-file { font-size: 14px; }
+#evidence { margin: 13px 0 0; }
+#formula-detail summary { width: fit-content; font-size: 14px; }
+#formula-detail a { display: inline-block; font-size: 14px; margin-top: 10px; }
+#formula-detail .equation { font-size: 16px; font-weight: 610; }
+#formula-detail p { margin: 10px 0 0; }
+.review, #list { padding: 35px 0 24px; }
+.review-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-top label { font-size: 13px; color: var(--muted); }
+.review-top select { min-height: 36px; }
+#goal-description, #verdict { font-size: 15px; margin: 14px 0 20px; }
+.comparison-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 19px 0; border-block: 1px solid var(--edge); }
+.comparison-grid > div { min-width: 0; display: flex; flex-direction: column; }
+.comparison-grid .hint { margin: 3px 0 auto; padding-bottom: 6px; }
+.bar { display: grid; grid-template-columns: 83px 1fr 40px; align-items: center; font-size: 13px; margin-top: 5px; color: var(--muted); }
+.bar i { display: block; height: 9px; background: #98a79e; border-radius: 0 2px 2px 0; }
+.bar strong { justify-self: end; font-size: 17px; font-variant-numeric: tabular-nums; }
+.bar:last-child { color: var(--accent); }
+.bar:last-child i { background: var(--accent); }
+.more { border-top: 1px solid var(--edge); font-size: 15px; }
+.more summary { padding: 15px 0; }
+.more p { margin: 0 0 16px; max-width: 81ch; }
+.example-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 18px 0 22px; }
+.example-pair p { margin: 6px 0; }
+#csv-error { color: #8e3329; }
+.primary { padding: 9px 15px; border-radius: 6px; background: var(--accent); color: white; border: none; font-weight: 600; }
+.upload-row { display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+#batch-file { overflow-wrap: anywhere; }
+#list { border-bottom: 1px solid var(--edge); }
+.batch-table { margin: 15px 0; min-width: 0; table-layout: fixed; font-size: 14px; }
+.batch-table th:first-child { width: 40%; }
+.batch-table :is(td, th) { padding: 10px 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--edge); }
+.batch-table [data-state=queue] { background: var(--tint); }
+.batch-table [data-state=empty] td:last-child { color: #873a24; }
+@media (max-width: 920px) {
+  .workbench { grid-template-columns: 1fr 1fr; }
+  .counts { gap: 6px; }
+  .stepper button { width: 35px; }
+  .location { grid-template-columns: minmax(0, 1fr) 139px; gap: 9px; }
+  .inputs, .answer { padding: 21px; }
+  .comparison-grid { gap: 15px; }
+  .fraction, .fraction-line { font-size: 14px; }
+  .fraction-line strong { font-size: 17px; }
+}
+@media (max-width: 760px) {
+  .workbench, .example-pair, .comparison-grid { grid-template-columns: 1fr; }
+  .intro { padding: 22px 0 18px; }
+  .intro p { font-size: 15px; }
+  .answer { border-left: 0; border-top: 1px solid var(--edge); }
+  .review-top { flex-direction: column; align-items: stretch; }
+  .review-top label { max-width: 340px; }
+  .review { padding-top: 25px; }
+  .batch-table { font-size: 13px; }
+  .batch-table th:first-child { width: 31%; }
+  .batch-table :is(td, th) { padding-inline: 3px; }
+  .batch-table .link { font-size: inherit; }
+  .comparison-grid > div + div { border-top: 1px solid var(--edge); padding-top: 15px; }
+  .stepper input { height: 44px; }
+  .counts > span { line-height: 44px; }
+  .switch { margin-bottom: 14px; }
+  select { font-size: 16px; }
+  .location { grid-template-columns: 1fr 160px; }
+  .stepper button { width: 42px; }
+}
+@media (max-width: 540px) {
+  .location { grid-template-columns: 1fr; }
+  .inputs, .answer { padding: 16px; }
+  .counts { margin-top: 12px; }
+  .stepper button { width: 35px; }
+  .fraction-line { gap: 4px; }
+  .fraction { font-size: 13px; }
+  .fraction span { padding-inline: 1px; }
+  .switch { gap: 18px; }
+  .switch button { font-size: 14px; }
+}
+@media (max-width: 760px) {
+  .caption { display: none; }
+  .intro { padding: 18px 0 15px; }
+  .intro p { font-size: 14px; margin-top: 6px; }
+  .calculation { padding-top: 12px; margin-top: 12px; }
+  #reason { margin-top: 6px; font-size: 15px; }
+  #evidence { margin-top: 8px; }
+}
+@media (min-width: 365px) and (max-width: 540px) {
+  main { padding-inline: 14px; }
+  .location { grid-template-columns: minmax(0, 1fr) 136px; }
+  .location select { font-size: 14px; padding-inline: 5px 8px; }
+  .location label { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  h1 { font-size: 25px; }
+  .stepper button { width: 30px; }
+  .inputs, .answer { padding: 14px; }
+}
+
+.csv-preview { margin-top: 16px; font-size: 14px; }
+.csv-preview textarea { display: block; width: 100%; margin: 10px 0; padding: 10px; font-size: 13px; border: 1px solid var(--edge); border-radius: 6px; color: var(--ink); }
+#csv-download { white-space: nowrap; color: var(--accent); }
+
+.observation > div, .measurement-actions, .measurement-actions label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 7px;
+}
+.observation .link { font-size: 13px; font-weight: 500; text-underline-offset: 3px; }
+#observed-at {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 41px;
+  margin-top: 4px;
+  border: 1px solid #bfcac0;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: white;
+}
+.counts label, #answer-label, #list-time, #csv-timing { font-variant-numeric: tabular-nums; }
+.measurement-actions { flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.measurement-actions label { align-items: center; color: var(--muted); font-size: 13px; font-weight: 500; }
+#gap { margin: 0; width: auto; font-size: 14px; min-height: 34px; padding: 4px 8px; }
+#contrast { margin: 0; }
+#csv-timing { font-weight: 600; }
+@media (max-width: 760px) {
+  #answer-label { display: block; font-size: 13px; margin-bottom: 4px; }
+}
+@media (max-width: 380px) {
+  .measurement-actions { margin-top: 10px; }
+  .measurement-actions label, #contrast, #gap { font-size: 12px; }
+  #gap { padding-inline: 3px; }
+  .counts label { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+  <a class="skip" href="#overview">К содержанию</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#overview">Citi Bike</a>
+      <nav aria-label="Разделы">
+        <a href="#overview" aria-current="page">Оценить станцию</a>
+        <a href="#november-results">Проверка модели</a>
+        <a href="https://github.com/gelizarov/citi-bike-dispatch/archive/refs/heads/main.zip">Карта в ZIP</a>
+      </nav>
+    </div>
+  </header>
+  <main id="overview">
+    <div class="intro">
+      <h1>Пора пополнить станцию?</h1>
+      <p id="interval">Укажите число доступных велосипедов при двух последних замерах по времени Нью-Йорка.</p>
+    </div>
+    <p id="unavailable" class="empty-state">Включите JavaScript для расчёта.</p>
+    <div id="tool" hidden>
+      <section class="workbench" aria-label="Оценка по двум замерам">
+        <div class="inputs">
+          <div class="switch" role="group" aria-label="Как ввести данные">
+            <button type="button" id="single-mode" aria-pressed="true">Одна станция</button>
+            <button type="button" id="batch-mode" aria-pressed="false">Список из CSV</button>
+          </div>
+          <div class="location">
+            <label>Район Нью-Йорка<select id="scenario-area"></select></label>
+            <div class="observation">
+              <div><label for="observed-at">Замер</label><button class="link" id="use-now" type="button" aria-label="Подставить текущее время Нью-Йорка">Сейчас</button></div>
+              <input id="observed-at" type="time" value="13:15" required step="60" aria-describedby="interval">
+            </div>
+          </div>
+          <p id="area-note" class="hint" hidden>Джексон-Хайтс и Элмхёрст</p>
+          <div id="single-inputs">
+            <div class="counts">
+              <div>
+                <label for="before" id="before-label">Было в 13:10</label>
+                <div class="stepper">
+                  <button type="button" aria-label="Уменьшить прошлый остаток" data-change="-1">−</button>
+                  <input id="before" type="number" min="0" step="1" value="2" inputmode="numeric" aria-describedby="interval">
+                  <button type="button" aria-label="Увеличить прошлый остаток" data-change="1">+</button>
+                </div>
+              </div>
+              <span aria-hidden="true">→</span>
+              <div>
+                <label for="now" id="now-label">Стало в 13:15</label>
+                <div class="stepper">
+                  <button type="button" aria-label="Уменьшить текущий остаток" data-change="-1">−</button>
+                  <input id="now" type="number" min="0" step="1" value="1" inputmode="numeric" aria-describedby="interval">
+                  <button type="button" aria-label="Увеличить текущий остаток" data-change="1">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="measurement-actions">
+            <label>Интервал<select id="gap" aria-label="Интервал между замерами"></select></label>
+            <button class="link" id="contrast" type="button">Сравнить с 1 → 1</button>
+          </div>
+          <div id="batch-inputs" hidden>
+            <p id="csv-timing"></p>
+            <p>Один район и одна пара замеров на весь файл. <a href="data:text/csv;charset=utf-8;base64,77u/0KHRgtCw0L3RhtC40Y870JHRi9C70L470KHQtdC50YfQsNGBCkF2ZSBEICYgRSAxMCBTdDsyOzEKQ2xpbnRvbiBTdCAmIEdyYW5kIFN0OzE7MQo=" download="example.csv">Скачать шаблон</a></p>
+            <div class="upload-row">
+              <input id="csv-input" type="file" accept=".csv,text/csv,.tsv" hidden>
+              <button type="button" class="primary" id="csv-choose">Открыть CSV</button>
+              <button type="button" class="link" id="csv-sample">Показать пример</button>
+            </div>
+            <p class="hint">Столбцы «Станция», «Было», «Сейчас». До 5 000 строк и 2 МБ, UTF-8. Файл остаётся в браузере.</p>
+            <p role="alert" id="csv-error" hidden></p>
+          </div>
+        </div>
+        <div class="answer">
+          <p class="caption" id="answer-label">Рекомендация</p>
+          <div aria-live="polite" aria-atomic="true">
+            <h2 id="decision"></h2>
+            <p id="reason"></p>
+          </div>
+          <div id="math">
+            <div class="calculation">
+              <div class="fraction-line" id="calculation" role="math">
+                <span>Риск =</span>
+                <span class="fraction"><span id="numerator"></span><span id="denominator"></span></span>
+                <span>= <strong id="probability"></strong></span>
+              </div>
+              <p id="evidence"></p>
+            </div>
+            <details id="formula-detail">
+              <summary>Как устроена формула</summary>
+              <p class="equation">P = (K + 120 × p₀) / (N + 120)</p>
+              <p id="symbols"></p>
+              <p>120 — вес среднего по району. Если похожих наблюдений мало, оно сильнее влияет на оценку.</p>
+              <p id="time-note"></p>
+              <p>Сравниваем станции в одной смене с одинаковым остатком и признаком снижения. Четыре велосипеда и больше считаем одной группой.</p>
+              <p id="cutoff-note"></p>
+              <a href="#november-results">Сравнить цели по нагрузке ↓</a>
+            </details>
+          </div>
+          <div id="batch-summary" hidden>
+            <p id="batch-file"></p>
+            <a href="#list">Посмотреть список ↓</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="list" hidden aria-labelledby="list-title">
+        <div class="section-title">
+          <h2 id="list-title">Станции по приоритету</h2>
+          <a class="link" id="csv-download" download="citi-bike-result.csv">Скачать CSV</a>
+        </div>
+        <p class="hint">Нажмите на название, чтобы увидеть расчёт. Уже пустые станции требуют отдельной проверки.</p>
+        <table class="batch-table">
+          <thead><tr><th scope="col">Станция</th><th scope="col" id="list-time">Было → сейчас</th><th scope="col">Риск</th><th scope="col">Решение</th></tr></thead>
+          <tbody id="list-rows"></tbody>
+        </table>
+        <button type="button" class="link" id="show-more" hidden>Ещё 20 станций</button>
+        <details class="csv-preview">
+          <summary>Показать весь CSV для копирования</summary>
+          <textarea id="csv-preview" rows="5" readonly wrap="off" aria-label="Результат в формате CSV"></textarea>
+          <button type="button" class="link" id="csv-select">Выделить всё</button>
+        </details>
+      </section>
+
+      <section class="review" id="november-results" aria-labelledby="review-title">
+        <div class="review-top">
+          <div>
+            <h2 id="review-title">Как правило сработало в ноябре</h2>
+            <p class="hint" id="period"></p>
+          </div>
+          <label>Цель по заявкам без дефицита
+            <select id="scenario-goal" aria-describedby="goal-description"></select>
+          </label>
+        </div>
+        <p id="goal-description"></p>
+        <div class="comparison-grid" id="scenario-comparison" aria-live="polite"></div>
+        <p id="verdict"></p>
+        <details class="more" id="case-study">
+          <summary>Где модель ошиблась на двух станциях</summary>
+          <p>10 ноября 2026 года, Нижний Манхэттен. В 13:15 на обеих станциях остался один велосипед. При пороге 11,69% правило отобрало только вторую.</p>
+          <div class="example-pair">
+            <div>
+              <h3>Ave D &amp; E 10 St</h3>
+              <p>За пять минут из двух велосипедов остался один. Риск 8,48% оказался ниже порога. В 13:35 станцию увидели пустой.</p>
+              <button type="button" class="link" data-example="2">Разобрать 2 → 1</button>
+            </div>
+            <div>
+              <h3>Clinton St &amp; Grand St</h3>
+              <p>На обоих замерах был один велосипед. Риск 11,69% достиг порога. До 13:45 на всех замерах оставался велосипед.</p>
+              <button type="button" class="link" data-example="1">Разобрать 1 → 1</button>
+            </div>
+          </div>
+          <p>Модель оценивает частоту события в группе. Отдельная станция может повести себя иначе. До внедрения стоит проверить, сколько времени станции остаются пустыми при каждом правиле.</p>
+        </details>
+        <details class="more" id="method">
+          <summary>Как проверяли модель и что предложить бригаде</summary>
+          <p>Исходное правило отбирало станции с одним велосипедом. Новое использует частоты за 12–18 октября 2026 года. На данных 19–25 октября для каждого района выбрали порог, при котором получалось больше всего ранних предупреждений в пределах заданной нагрузки.</p>
+          <p>Затем применили те же пороги к 9–22 ноября. Оба правила могли отправить до 10 заявок за восемь часов, по одной за замер. Повторно выбрать станцию можно через 30 минут. Дашборд показывает, прошла ли станция порог. Фактических заявок и свободных выездов он не видит.</p>
+          <p>Если бригада перегружена, стоит начать пилот в Нижнем Манхэттене с цели до двух заявок без дефицита в среднем за смену. В Куинсе заявки появляются только при цели до четырёх. Вместе эти режимы дали 157 заявок без дефицита вместо 595 и 35 ранних предупреждений вместо 67.</p>
+          <p>В пилоте нужно сопоставить время работы бригады и минуты без велосипедов на станциях. По архиву остатков нельзя определить, сколько реальных выездов удалось бы сэкономить.</p>
+          <p><a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/reports/tuning.md">Расчёты по районам</a> · <a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/reports/recommendations.md">План пилота</a> · <a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/reports/methodology.md">Методика</a></p>
+        </details>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <span>Модель по архиву Citi Bike · Данные вводятся вручную или из файла</span>
+    <span><a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/README.md">О проекте</a><a href="https://github.com/gelizarov/citi-bike-dispatch/archive/refs/heads/main.zip">Карта в ZIP</a></span>
+  </footer>
+<script>
+window.CITI_BIKE_NOVEMBER = {
+  "areas": [
+    {
+      "id": "manhattan",
+      "name": "Нижний Манхэттен",
+      "shifts": 42,
+      "opportunities": 1721,
+      "risk": {
+        "prior": 0.006517171042219838,
+        "weight": 120,
+        "groups": [
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 0,
+            "n": 2225,
+            "k": 142
+          },
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 8,
+            "n": 3146,
+            "k": 381
+          },
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 16,
+            "n": 1780,
+            "k": 189
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 0,
+            "n": 167,
+            "k": 11
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 8,
+            "n": 1116,
+            "k": 104
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 16,
+            "n": 698,
+            "k": 74
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 0,
+            "n": 2301,
+            "k": 39
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 8,
+            "n": 2626,
+            "k": 314
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 16,
+            "n": 1782,
+            "k": 175
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 0,
+            "n": 187,
+            "k": 16
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 8,
+            "n": 1009,
+            "k": 120
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 16,
+            "n": 658,
+            "k": 76
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 0,
+            "n": 2052,
+            "k": 20
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 8,
+            "n": 2465,
+            "k": 210
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 16,
+            "n": 1503,
+            "k": 84
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 0,
+            "n": 185,
+            "k": 7
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 8,
+            "n": 971,
+            "k": 75
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 16,
+            "n": 610,
+            "k": 51
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 0,
+            "n": 129495,
+            "k": 42
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 8,
+            "n": 100191,
+            "k": 261
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 16,
+            "n": 104219,
+            "k": 196
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 0,
+            "n": 15946,
+            "k": 29
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 8,
+            "n": 39449,
+            "k": 224
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 16,
+            "n": 40171,
+            "k": 125
+          }
+        ]
+      },
+      "baseline": {
+        "issued": 402,
+        "false": 260,
+        "confirmed": 30
+      },
+      "scenarios": [
+        {
+          "goal": 1,
+          "rule": "none",
+          "cutoff": null,
+          "met": true,
+          "metrics": {
+            "issued": 0,
+            "false": 0,
+            "confirmed": 0
+          }
+        },
+        {
+          "goal": 2,
+          "rule": "bucket",
+          "cutoff": 0.11689591565372515,
+          "met": true,
+          "metrics": {
+            "issued": 140,
+            "false": 61,
+            "confirmed": 17
+          }
+        },
+        {
+          "goal": 4,
+          "rule": "bucket",
+          "cutoff": 0.09988529501319288,
+          "met": true,
+          "metrics": {
+            "issued": 275,
+            "false": 163,
+            "confirmed": 23
+          }
+        }
+      ]
+    },
+    {
+      "id": "queens",
+      "name": "Джексон-Хайтс и Элмхёрст",
+      "shifts": 42,
+      "opportunities": 2106,
+      "risk": {
+        "prior": 0.005165964464197729,
+        "weight": 120,
+        "groups": [
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 0,
+            "n": 5321,
+            "k": 228
+          },
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 8,
+            "n": 6388,
+            "k": 557
+          },
+          {
+            "bikes": 1,
+            "falling": false,
+            "hour": 16,
+            "n": 5358,
+            "k": 422
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 0,
+            "n": 155,
+            "k": 5
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 8,
+            "n": 489,
+            "k": 51
+          },
+          {
+            "bikes": 1,
+            "falling": true,
+            "hour": 16,
+            "n": 462,
+            "k": 47
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 0,
+            "n": 5659,
+            "k": 47
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 8,
+            "n": 6738,
+            "k": 179
+          },
+          {
+            "bikes": 2,
+            "falling": false,
+            "hour": 16,
+            "n": 6019,
+            "k": 167
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 0,
+            "n": 161,
+            "k": 5
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 8,
+            "n": 532,
+            "k": 18
+          },
+          {
+            "bikes": 2,
+            "falling": true,
+            "hour": 16,
+            "n": 510,
+            "k": 29
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 0,
+            "n": 5533,
+            "k": 7
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 8,
+            "n": 6503,
+            "k": 42
+          },
+          {
+            "bikes": 3,
+            "falling": false,
+            "hour": 16,
+            "n": 6412,
+            "k": 51
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 0,
+            "n": 172,
+            "k": 3
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 8,
+            "n": 563,
+            "k": 12
+          },
+          {
+            "bikes": 3,
+            "falling": true,
+            "hour": 16,
+            "n": 551,
+            "k": 17
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 0,
+            "n": 113085,
+            "k": 25
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 8,
+            "n": 101584,
+            "k": 38
+          },
+          {
+            "bikes": 4,
+            "falling": false,
+            "hour": 16,
+            "n": 105375,
+            "k": 68
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 0,
+            "n": 3040,
+            "k": 11
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 8,
+            "n": 8700,
+            "k": 12
+          },
+          {
+            "bikes": 4,
+            "falling": true,
+            "hour": 16,
+            "n": 8486,
+            "k": 14
+          }
+        ]
+      },
+      "baseline": {
+        "issued": 420,
+        "false": 335,
+        "confirmed": 37
+      },
+      "scenarios": [
+        {
+          "goal": 1,
+          "rule": "none",
+          "cutoff": null,
+          "met": true,
+          "metrics": {
+            "issued": 0,
+            "false": 0,
+            "confirmed": 0
+          }
+        },
+        {
+          "goal": 2,
+          "rule": "none",
+          "cutoff": null,
+          "met": true,
+          "metrics": {
+            "issued": 0,
+            "false": 0,
+            "confirmed": 0
+          }
+        },
+        {
+          "goal": 4,
+          "rule": "bucket",
+          "cutoff": 0.08568222429866379,
+          "met": true,
+          "metrics": {
+            "issued": 140,
+            "false": 96,
+            "confirmed": 18
+          }
+        }
+      ]
+    }
+  ]
+};
+
+</script>
+<script>
+'use strict';
+
+(() => {
+  const maxStations = 5000;
+  const headerHint = 'В первой строке нужны три столбца «Станция;Было;Сейчас» или «station,before,now». Сохраните CSV в UTF-8.';
+
+  function* records(text, separator) {
+    let fields = [], value = '', quoted = false, closed = false;
+    let line = 1, start = 1;
+    for (let i = 0; i <= text.length; i++) {
+      const ch = text[i] ?? '\n';
+      if (quoted) {
+        if (ch !== '"') {
+          value += ch;
+          if (ch === '\n') line++;
+        } else if (text[i + 1] === '"') {
+          value += '"';
+          i++;
+        } else {
+          quoted = false;
+          closed = true;
+        }
+      } else if (ch === separator || ch === '\n') {
+        fields.push(value.trim());
+        value = '';
+        closed = false;
+        if (ch === '\n') {
+          if (fields.length > 1 || fields[0]) yield {line: start, fields};
+          fields = [];
+          start = ++line;
+        }
+      } else if (ch === '"' && !closed && !value.trim()) {
+        quoted = true;
+      } else if (ch === '"' || (closed && ch.trim())) {
+        throw new Error(`Строка ${line}. Проверьте кавычки вокруг значения.`);
+      } else {
+        value += ch;
+      }
+    }
+    if (quoted) throw new Error(`Строка ${start}. Закройте кавычки в конце значения.`);
+  }
+
+  function count(value, label, line) {
+    const n = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(n)) {
+      throw new Error(`Строка ${line}. В столбце «${label}» укажите целое число велосипедов от нуля.`);
+    }
+    return n;
+  }
+
+  function parse(text) {
+    const separator = text.trimStart().match(/[,;\t]/)?.[0];
+    if (!separator) throw new Error(headerHint);
+    const rows = records(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), separator);
+    const header = rows.next().value?.fields;
+    if (header?.length !== 3 || !['станция;было;сейчас', 'station;before;now'].includes(header.join(';').toLowerCase())) {
+      throw new Error(headerHint);
+    }
+
+    const names = new Map(), stations = [];
+    for (const {line, fields} of rows) {
+      if (stations.length >= maxStations) throw new Error(`Разделите файл на части по ${maxStations} станций или меньше.`);
+      if (fields.length !== 3) throw new Error(`Строка ${line}. Нужны название станции и два количества велосипедов.`);
+      const [name, before, now] = fields;
+      if (!name) throw new Error(`Строка ${line}. Введите название станции.`);
+      const key = name.normalize().toLowerCase();
+      if (names.has(key)) throw new Error(`Строка ${line}. Эта станция уже есть в строке ${names.get(key)}.`);
+      names.set(key, line);
+      stations.push({name, before: count(before, header[1], line), now: count(now, header[2], line)});
+    }
+    if (!stations.length) throw new Error('Под заголовком добавьте хотя бы одну станцию.');
+    return stations;
+  }
+
+  function escapeCell(cell) {
+    let value = String(cell ?? '');
+    // Keep imported names from being interpreted as formulas by spreadsheet apps.
+    if (typeof cell === 'string' && /^\s*[=+@\-＝＋＠－\t\r\n]/u.test(value)) value = "'" + value;
+    return /[;,\t"\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
+  }
+
+  function stringify(rows) {
+    return '\uFEFF' + rows.map(row => row.map(escapeCell).join(';')).join('\r\n') + '\r\n';
+  }
+
+  const csv = {parse, stringify};
+  if (typeof window !== 'undefined') window.CitiBikeCSV = csv;
+  if (typeof module !== 'undefined' && module.exports) module.exports = csv;
+})();
+
+</script>
+<script>
+'use strict';
+
+(() => {
+  // All times are local to the service area. The later observation selects the shift.
+  function measurements(clock, gap) {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock) || !Number.isInteger(gap) || gap < 1 || gap > 25) {
+      return null;
+    }
+    const [hour, minute] = clock.split(':').map(Number);
+    const latest = hour * 60 + minute;
+    function format(minutes) {
+      const wrapped = (minutes + 1440) % 1440;
+      return String(Math.floor(wrapped / 60)).padStart(2, '0') + ':' + String(wrapped % 60).padStart(2, '0');
+    }
+    return {
+      previous: format(latest - gap), latest: clock, end: format(latest + 30),
+      previousDay: latest < gap, nextDay: latest + 30 >= 1440, shift: Math.floor(hour / 8) * 8,
+    };
+  }
+
+  function newYorkTime(date = new Date()) {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(date);
+  }
+
+  // Same groups and comparison as model_from_risk and rank_policy in tune_dispatch.py.
+  function assess(area, scenario, hour, before, now) {
+    if (![before, now].every(x => Number.isSafeInteger(x) && x >= 0) || ![0, 8, 16].includes(hour)) {
+      throw new RangeError('Укажите два целых числа от нуля и время замера.');
+    }
+    if (!now) return {state: 'empty', probability: null};
+    const {prior, groups, weight} = area.risk;
+    const group = groups.find(g => g.bikes === Math.min(now, 4) &&
+      g.falling === (before > now) && g.hour === hour);
+    const {k = 0, n = 0} = group || {};
+    const probability = n ? (k + weight * prior) / (n + weight) : prior;
+    let state = 'off';
+    if (scenario.rule === 'bucket' && Number.isFinite(scenario.cutoff)) {
+      // Comparing the complements preserves exact ties at the Python cutoff.
+      state = 1 - probability <= 1 - scenario.cutoff ? 'queue' : 'wait';
+    } else if (scenario.rule !== 'none') {
+      throw new Error('Для этого сценария нет порога риска.');
+    }
+    return {k, n, probability, state};
+  }
+
+  function prioritize(rows, area, scenario, hour) {
+    const order = {queue: 0, empty: 1, wait: 2, off: 2};
+    return rows.map(row => ({...row, ...assess(area, scenario, hour, row.before, row.now)}))
+      .sort((a, b) => order[a.state] - order[b.state] || b.probability - a.probability ||
+        a.now - b.now || Math.max(0, b.before - b.now) - Math.max(0, a.before - a.now) ||
+        a.name.localeCompare(b.name, 'ru'));
+  }
+
+  if (typeof window !== 'undefined') window.CitiBikeRisk = {assess, prioritize, measurements, newYorkTime};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {assess, prioritize, measurements, newYorkTime};
+})();
+
+</script>
+<script>
+'use strict';
+
+(() => {
+  const areas = window.CITI_BIKE_NOVEMBER?.areas;
+  if (!areas?.every(a => a.risk?.groups.length) || !window.CitiBikeRisk || !window.CitiBikeCSV) return;
+  const byId = id => document.getElementById(id);
+  const formatters = new Map();
+  const number = (value, digits = 0) => {
+    if (!formatters.has(digits)) formatters.set(digits, new Intl.NumberFormat('ru-RU', {
+      minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }));
+    return formatters.get(digits).format(value);
+  };
+  const percent = value => value == null ? '—' : number(value * 100, 2) + '%';
+  const node = (tag, text, className) => {
+    const item = document.createElement(tag);
+    if (text != null) item.textContent = text;
+    if (className) item.className = className;
+    return item;
+  };
+  const labels = {empty: 'Уже пусто', queue: 'В очередь', wait: 'Подождать', off: 'Заявки отключены'};
+  const areaSelect = byId('scenario-area');
+  const goal = byId('scenario-goal');
+  const clock = byId('observed-at');
+  const gap = byId('gap');
+  const exampleTime = '13:15';
+  const exampleGap = '5';
+  const before = byId('before');
+  const now = byId('now');
+  const area = () => areas.find(item => item.id === areaSelect.value);
+  const scenario = () => area().scenarios.find(item => item.goal === Number(goal.value));
+  const example = [
+    {name: 'Ave D & E 10 St', before: 2, now: 1},
+    {name: 'Clinton St & Grand St', before: 1, now: 1},
+  ];
+  let batch = false;
+  let records = [];
+  let ranked = [];
+  let limit = 20;
+  let filename = '';
+  let loadId = 0;
+
+  function setArea() {
+    byId('area-note').hidden = area().id !== 'queens';
+    const choices = area().scenarios;
+    goal.replaceChildren(...choices.map(item =>
+      new Option('До ' + item.goal + ' в среднем за смену', String(item.goal))));
+    goal.value = String((choices.find(c => c.rule === 'bucket') || choices[0]).goal);
+    refresh();
+  }
+
+  function showDecision(title, reason) {
+    byId('decision').textContent = title;
+    byId('reason').textContent = reason;
+  }
+
+  function updateTime() {
+    const times = window.CitiBikeRisk.measurements(clock.value, Number(gap.value));
+    if (!times) {
+      byId('before-label').textContent = 'Было';
+      byId('now-label').textContent = 'Стало';
+      byId('answer-label').textContent = 'Время замера';
+      byId('csv-timing').textContent = '';
+      byId('list').hidden = byId('batch-summary').hidden = byId('math').hidden = true;
+      showDecision('Укажите время', 'Нужны часы и минуты последнего замера по Нью-Йорку.');
+      return;
+    }
+    const {previous, latest, end, previousDay, nextDay} = times;
+    const first = previousDay ? previous + ' накануне' : previous;
+    byId('before-label').textContent = previousDay ? 'Накануне в ' + previous : 'Было в ' + previous;
+    byId('now-label').textContent = 'Стало в ' + latest;
+    byId('list-time').textContent = first + ' → ' + latest;
+    byId('csv-timing').textContent = '«Было» — ' + first + ', «Сейчас» — ' + latest + '.';
+    byId('answer-label').textContent = 'Прогноз с ' + latest + ' до ' + end + (nextDay ? ' следующего дня' : '');
+    if (batch) displayBatch(times);
+    else displaySingle(times);
+  }
+
+  function displaySingle(times) {
+    byId('math').hidden = true;
+    const past = before.valueAsNumber;
+    const current = now.valueAsNumber;
+    const valid = [before, now].every(field => {
+      const value = field.valueAsNumber;
+      return Number.isSafeInteger(value) && value >= 0;
+    });
+    byId('contrast').textContent = past === 1 && current === 1 ? 'Сравнить с 2 → 1' : 'Сравнить с 1 → 1';
+    if (!valid) {
+      showDecision('Проверьте замеры', 'В каждом поле укажите целое число велосипедов от нуля.');
+      return;
+    }
+    const policy = scenario();
+    const {prior, weight} = area().risk;
+    const {state, probability, k, n} = window.CitiBikeRisk.assess(area(), policy, times.shift, past, current);
+    if (state === 'empty') {
+      showDecision('Станция уже пуста', 'Проверьте возможность пополнения сейчас. Прогноз рассчитывается, пока на станции есть хотя бы один велосипед.');
+      return;
+    }
+    const threshold = percent(policy.cutoff);
+    const risk = percent(probability);
+    const same = 1 - probability === 1 - policy.cutoff;
+    if (state === 'queue') {
+      showDecision('Включить в очередь', 'Риск ' + risk + (same ? ' достиг порога.' : ' выше порога ' + threshold + '.') +
+        ' Проверьте, остались ли выезды и прошло ли 30 минут с прошлой заявки.');
+    } else if (state === 'wait') {
+      showDecision('Пока подождать', 'Риск ' + risk + ' ниже порога ' + threshold + '. Проверьте остаток при следующем замере.');
+    } else {
+      showDecision('Заявки отключены', 'При выбранной цели правило пропускает все станции. Измените цель в разделе проверки модели.');
+    }
+
+    byId('math').hidden = false;
+    const shifts = {0: '00:00–08:00', 8: '08:00–16:00', 16: '16:00–00:00'};
+    byId('time-note').textContent = 'По последнему замеру в ' + times.latest + ' выбрана смена ' +
+      shifts[times.shift] + '. Первый замер нужен, чтобы определить, снизился ли запас. Скорость снижения в формулу не входит.';
+    const mean = number(prior, 6);
+    byId('numerator').textContent = number(k) + ' + ' + weight + ' × ' + mean;
+    byId('denominator').textContent = number(n) + ' + ' + weight;
+    byId('probability').textContent = risk;
+    byId('calculation').setAttribute('aria-label', 'Риск равен сумме ' + k + ' и произведения ' + weight +
+      ' на ' + mean + ', делённой на сумму ' + n + ' и ' + weight + '. Результат ' + risk);
+    byId('evidence').textContent = n ?
+      'В ' + number(k) + ' из ' + number(n) + ' похожих случаев станция пустела за полчаса, а на реакцию оставалось хотя бы 10 минут.' :
+      'В архиве нет такой комбинации. Используем среднее по району.';
+    byId('cutoff-note').textContent = policy.rule === 'none'
+      ? 'При этой цели в октябре выбрали режим без заявок. Порог для него не применяется.'
+      : 'Порог ' + threshold + ' подобрали на данных 19–25 октября. Он дал максимум ранних предупреждений при цели до ' +
+        policy.goal + ' заявок без дефицита в среднем за смену. При равенстве риска и порога станция попадает в очередь.';
+    byId('symbols').textContent = 'N — похожие наблюдения за 12–18 октября (' + number(n) +
+      '), K — случаи с запасом времени (' + number(k) + '), p₀ — доля таких случаев по району (' +
+      number(100 * prior, 4) + '%). Для сравнения с порогом берём значения без округления.';
+  }
+
+  function renderComparison() {
+    const a = area();
+    const {goal: target, metrics, rule, met, cutoff} = scenario();
+    const baseline = a.baseline;
+    byId('period').textContent = a.name + ' · 9–22 ноября 2026 · ' + a.shifts + ' смены';
+    byId('goal-description').textContent = rule === 'none'
+      ? 'При такой цели в октябре выбрали режим без заявок. В ноябре он не дал ни одного раннего предупреждения.'
+      : 'Порог ' + percent(cutoff) + '. В среднем за смену было ' + number(metrics.false / a.shifts, 2) +
+        ' заявки без дефицита при цели до ' + target + '. ' + (met ? 'Цель выполнена.' : 'Цель превышена.');
+    const cards = [
+      ['Все заявки', 'issued', 'До 10 за восьмичасовую смену'],
+      ['Заявки без дефицита', 'false', 'За 30 минут станцию не видели пустой'],
+      ['Ранние предупреждения', 'confirmed', 'С запасом от 10 минут, из ' + number(a.opportunities) + ' возможных'],
+    ];
+    byId('scenario-comparison').replaceChildren(...cards.map(([name, key, hint]) => {
+      const block = node('div');
+      block.append(node('h3', name), node('p', hint, 'hint'));
+      const max = Math.max(1, baseline[key], metrics[key]);
+      for (const [label, value] of [['По остатку', baseline[key]], [rule === 'none' ? 'Без заявок' : 'По риску', metrics[key]]]) {
+        const bar = node('div', null, 'bar');
+        const fill = node('i');
+        fill.style.width = (100 * value / max) + '%';
+        fill.setAttribute('aria-hidden', 'true');
+        bar.append(node('span', label), fill, node('strong', number(value)));
+        block.append(bar);
+      }
+      return block;
+    }));
+    const saved = baseline.issued - metrics.issued;
+    const lost = baseline.confirmed - metrics.confirmed;
+    const ending = new Intl.PluralRules('ru-RU');
+    const requests = {one: 'заявку', few: 'заявки', many: 'заявок'};
+    const alerts = {one: 'раннее предупреждение', few: 'ранних предупреждения', many: 'ранних предупреждений'};
+    const outcome = (count, noun) => 'на ' + number(Math.abs(count)) + ' ' + noun + (count > 0 ? ' меньше' : ' больше');
+    byId('verdict').textContent = rule === 'none'
+      ? 'Для работающей очереди выберите более мягкую цель.'
+      : 'По сравнению с правилом «остался один велосипед» — ' + outcome(saved, requests[ending.select(saved)]) +
+        ' и ' + outcome(lost, alerts[ending.select(lost)]) + '. Это симуляция по архиву, фактические выезды неизвестны.';
+  }
+
+  function displayTable() {
+    byId('list-rows').replaceChildren(...ranked.slice(0, limit).map(row => {
+      const tr = node('tr');
+      const name = node('button', row.name, 'link');
+      name.type = 'button';
+      name.addEventListener('click', () => inspect(row));
+      const first = node('th');
+      first.scope = 'row';
+      first.append(name);
+      tr.append(first, node('td', row.before + ' → ' + row.now), node('td', percent(row.probability)), node('td', labels[row.state]));
+      tr.dataset.state = row.state;
+      return tr;
+    }));
+    byId('show-more').hidden = ranked.length <= limit;
+  }
+
+  function displayBatch(times) {
+    byId('math').hidden = true;
+    byId('list').hidden = byId('batch-summary').hidden = !records.length;
+    if (!records.length) {
+      showDecision('Выберите файл', 'Список будет отсортирован по приоритету. Вы увидите решение по каждой станции и сможете скачать результат.');
+      return;
+    }
+    const policy = scenario();
+    ranked = window.CitiBikeRisk.prioritize(records, area(), policy, times.shift);
+    const selected = ranked.filter(r => r.state === 'queue').length;
+    const empty = ranked.filter(r => r.state === 'empty').length;
+    const rule = policy.rule === 'none' ? 'Заявки отключены для этой цели.' : 'Порог ' + percent(policy.cutoff) + '.';
+    showDecision('В очередь — ' + selected + ' из ' + ranked.length,
+      rule + ' Уже пустых станций — ' + empty + '. Оценка не учитывает свободные выезды и предыдущие заявки.');
+    const original = records !== example || (areaSelect.value === 'manhattan' && clock.value === exampleTime && gap.value === exampleGap);
+    byId('batch-file').textContent = original ? filename : 'Пример с изменёнными параметрами';
+    prepareExport(policy, times);
+    limit = 20;
+    displayTable();
+  }
+
+  function refresh() {
+    renderComparison();
+    updateTime();
+  }
+
+  function mode(list) {
+    batch = list;
+    byId('interval').textContent = batch ? 'Укажите время последнего замера по Нью-Йорку и загрузите остатки станций.' :
+      'Укажите число доступных велосипедов при двух последних замерах по времени Нью-Йорка.';
+    byId('single-mode').setAttribute('aria-pressed', String(!batch));
+    byId('batch-mode').setAttribute('aria-pressed', String(batch));
+    byId('single-inputs').hidden = batch;
+    byId('batch-inputs').hidden = !batch;
+    byId('list').hidden = byId('batch-summary').hidden = !batch;
+    byId('contrast').hidden = batch;
+    refresh();
+  }
+
+  function inspect({before: previous, now: current}) {
+    before.value = previous;
+    now.value = current;
+    mode(false);
+    byId('single-mode').focus({preventScroll: true});
+    byId('overview').scrollIntoView();
+  }
+
+  function prepareExport(policy, times) {
+    const link = byId('csv-download');
+    if (link.href) URL.revokeObjectURL(link.href);
+    const csv = window.CitiBikeCSV.stringify([
+      ['Станция', 'Было', 'Сейчас', 'Район', 'Первый замер (Нью-Йорк)', 'Последний замер (Нью-Йорк)', 'Интервал, мин', 'Цель за смену', 'Порог', 'Риск', 'Решение'],
+      ...ranked.map(r => [r.name, r.before, r.now, area().name, times.previous, times.latest, gap.value, goal.value,
+        percent(policy.cutoff), percent(r.probability), labels[r.state]]),
+    ]);
+    link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+    byId('csv-preview').value = csv.slice(1); // The BOM is only needed in the downloaded file.
+  }
+
+  async function importCSV() {
+    const file = byId('csv-input').files[0];
+    if (!file) return;
+    const id = ++loadId;
+    byId('csv-input').value = '';
+    byId('csv-error').hidden = true;
+    records = [];
+    ranked = [];
+    if (batch) updateTime();
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('Файл больше 2 МБ. Разделите его на части.');
+      const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+      if (id !== loadId) return;
+      records = window.CitiBikeCSV.parse(text);
+      filename = file.name;
+    } catch (error) {
+      if (id !== loadId) return;
+      byId('csv-error').textContent = error instanceof TypeError ? 'Сохраните файл в кодировке UTF-8.' : error.message;
+      byId('csv-error').hidden = false;
+    }
+    if (batch) updateTime();
+  }
+
+  for (const button of document.querySelectorAll('[data-change]')) {
+    button.addEventListener('click', () => {
+      const input = button.parentElement.querySelector('input');
+      input.value = Math.max(0, (input.valueAsNumber || 0) + Number(button.dataset.change));
+      updateTime();
+    });
+  }
+  function useExample() {
+    areaSelect.value = 'manhattan';
+    clock.value = exampleTime;
+    gap.value = exampleGap;
+    setArea();
+  }
+
+  for (const button of document.querySelectorAll('[data-example]')) {
+    button.addEventListener('click', () => {
+      useExample();
+      inspect({before: Number(button.dataset.example), now: 1});
+    });
+  }
+  byId('contrast').addEventListener('click', () => {
+    before.value = before.valueAsNumber === 1 && now.valueAsNumber === 1 ? 2 : 1;
+    now.value = 1;
+    updateTime();
+  });
+  byId('single-mode').addEventListener('click', () => mode(false));
+  byId('batch-mode').addEventListener('click', () => mode(true));
+  byId('csv-choose').addEventListener('click', () => byId('csv-input').click());
+  byId('csv-input').addEventListener('change', importCSV);
+  byId('csv-sample').addEventListener('click', () => {
+    ++loadId;
+    records = example;
+    filename = 'Пример из архива · 10 ноября 2026 года, 13:15';
+    byId('csv-error').hidden = true;
+    useExample();
+  });
+  byId('csv-select').addEventListener('click', () => {
+    byId('csv-preview').focus();
+    byId('csv-preview').select();
+  });
+  byId('show-more').addEventListener('click', () => { limit += 20; displayTable(); });
+  for (const input of [before, now, clock]) input.addEventListener('input', updateTime);
+  gap.replaceChildren(...Array.from({length: 25}, (_, index) => new Option((index + 1) + ' мин', String(index + 1))));
+  gap.value = exampleGap;
+  gap.addEventListener('change', updateTime);
+  byId('use-now').addEventListener('click', () => {
+    clock.value = window.CitiBikeRisk.newYorkTime();
+    updateTime();
+  });
+  areaSelect.replaceChildren(...areas.map(item => new Option(item.id === 'queens' ? 'Куинс' : item.name, item.id)));
+  areaSelect.addEventListener('change', setArea);
+  goal.addEventListener('change', refresh);
+  setArea();
+  byId('unavailable').hidden = true;
+  byId('tool').hidden = false;
+})();
+
+</script>
+</body>
+</html>

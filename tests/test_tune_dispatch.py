@@ -1,9 +1,14 @@
+import json
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from citibike.dispatch import Call, decision_at, queue_calls
-from citibike.tune_dispatch import best_policies, confirmed, evaluation_data, rank_policy
+from citibike.tune_dispatch import (
+    OCTOBER_START, best_policies, confirmed, evaluation_data, expected_days, fit_bucket,
+    fit_october, fit_risk, model_from_risk, rank_policy, run_november,
+)
+from citibike.tuning_report import dashboard_risk, dashboard_text
 
 
 TZ = ZoneInfo("America/New_York")
@@ -20,6 +25,71 @@ def frame(offset, *candidates):
 
 
 class TuneDispatchTests(unittest.TestCase):
+    def test_risk_counts_only_checkable_observations_and_reproduces_fit(self):
+        zero = START + 1_200
+        frames = [
+            frame(0, candidate("a", 9), candidate("b", 4), candidate("c", 1, hit=None),
+                  candidate("d", 1, drop=1, hit=True, event_ts=zero),
+                  candidate("e", 1, drop=2, hit=True, event_ts=zero)),
+            frame(8 * 3_600, candidate("f", 1, drop=1)),
+        ]
+        events = {("d", zero): {"previous_ts": START + 600}, ("e", zero): {"previous_ts": START + 599}}
+        risk = fit_risk(frames, events, TZ)
+        self.assertEqual(risk, {"prior": 0.2, "weight": 120, "groups": [
+            {"bikes": 1, "falling": True, "hour": 0, "n": 2, "k": 1},
+            {"bikes": 1, "falling": True, "hour": 8, "n": 1, "k": 0},
+            {"bikes": 4, "falling": False, "hour": 0, "n": 2, "k": 0},
+        ]})
+        model = fit_bucket(frames, events, TZ)
+        self.assertEqual(model, model_from_risk(json.loads(json.dumps(risk))))
+        self.assertAlmostEqual(model[1][(1, True, 0)], (1 + 120 * 0.2) / (2 + 120))
+
+    def test_november_uses_and_exports_the_frozen_october_counts(self):
+        october = {"timezone": TZ.key, "horizon_min": 30, "holdout_days": expected_days(OCTOBER_START)}
+        area = {"id": "test", "name": "Test", "bbox": [], "frames": [], "episodes": []}
+        for day in ("2026-10-12", DAY):
+            ts = int(datetime.fromisoformat(day).replace(tzinfo=TZ).timestamp())
+            area["frames"].append({"day": day, "ts": ts, "candidates": [
+                candidate("b", 1), candidate("a", 2, drop=0.1, hit=True, event_ts=ts + 1200),
+            ]})
+            area["episodes"].append({"day": day, "id": "a", "ts": ts + 1200,
+                                     "previous_ts": ts + 600, "isolated": False})
+        # A late observation on the final fit day would use outcomes from the next period.
+        area["frames"].insert(1, {"day": "2026-10-18", "ts": START - 600, "candidates": [candidate("b", 1)]})
+        frozen, _, _ = fit_october(october, [area])
+        self.assertEqual(frozen["test"]["risk"]["prior"], 0.5)
+        day = datetime(2026, 11, 9, tzinfo=TZ)
+        november = {**october, "holdout_days": ["2026-11-09"]}
+        area["episodes"] = []
+        area["frames"] = [
+            {"day": "2026-11-09", "ts": int((day + timedelta(hours=h)).timestamp()),
+             "candidates": [candidate("a", 2, drop=0.1)]} for h in (0, 8, 16)
+        ]
+        frozen["test"]["scenarios"][1]["policy"] = {"rule": "none", "threshold": None}
+        frozen["test"]["scenarios"][2]["policy"] = {"rule": "stock", "threshold": 1}
+        results = run_november(november, [area], frozen)
+        script = dashboard_text({"areas": results})
+        exported = json.loads(script.removeprefix("window.CITI_BIKE_NOVEMBER = ").removesuffix(";\n"))["areas"][0]
+        self.assertEqual(exported["risk"], frozen["test"]["risk"])
+        self.assertEqual(exported["scenarios"][0]["rule"], "bucket")
+        self.assertEqual(exported["scenarios"][0]["cutoff"], 1 - (1 - 61 / 121))
+        self.assertEqual(exported["scenarios"][0]["metrics"]["issued"], 1)
+        self.assertIsNone(exported["scenarios"][1]["cutoff"])
+        self.assertIsNone(exported["scenarios"][2]["cutoff"])
+
+    def test_dashboard_rejects_missing_or_inconsistent_risk_data(self):
+        group = {"bikes": 1, "falling": True, "hour": 8, "n": 10, "k": 1}
+        risk = {"prior": 0.1, "weight": 120, "groups": [group]}
+        with self.assertRaises(ValueError):
+            dashboard_risk({})
+        for invalid in ({"prior": 0.2}, {"weight": 0}, {"groups": [group, group]},
+                        {"groups": [{**group, "k": 11}]}, {"groups": [{**group, "falling": 1}]}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                dashboard_risk({"risk": {**risk, **invalid}, "scenarios": []})
+        for cutoff in (None, float("nan"), 0.4):
+            with self.subTest(cutoff=cutoff), self.assertRaises(ValueError):
+                dashboard_risk({"risk": risk, "scenarios": [{"policy": {"rule": "bucket", "threshold": cutoff}}]})
+
     def test_confirmed_uses_last_positive_observation_not_first_zero(self):
         decision = decision_at(frame(0), TZ)
         zero = START + 1_200

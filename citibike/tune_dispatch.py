@@ -64,7 +64,8 @@ def bucket(candidate: dict, shift_hour: int) -> tuple[int, bool, int]:
     return min(candidate["bikes"], 4), candidate["drop"] > 0, shift_hour
 
 
-def fit_bucket(frames: list[dict], events: dict, tz: ZoneInfo) -> tuple[float, dict]:
+def fit_risk(frames: list[dict], events: dict, tz: ZoneInfo) -> dict:
+    """Keep the counts that determine the model so every estimate can be explained."""
     observed = Counter()
     successes = Counter()
     for frame in frames:
@@ -78,12 +79,33 @@ def fit_bucket(frames: list[dict], events: dict, tz: ZoneInfo) -> tuple[float, d
             successes[key] += confirmed(candidate, timestamp, events)
     if not observed:
         raise ValueError("В первой неделе октября нет проверяемых состояний станций.")
-    prior = sum(successes.values()) / sum(observed.values())
+    groups = []
+    for key, count in sorted(observed.items()):
+        bikes, falling, hour = key
+        groups.append({"bikes": bikes, "falling": falling, "hour": hour, "n": count, "k": successes[key]})
+    return {
+        "prior": sum(successes.values()) / sum(observed.values()),
+        "weight": PRIOR_WEIGHT,
+        "groups": groups,
+    }
+
+
+def model_from_risk(risk: dict) -> tuple[float, dict]:
+    prior, weight = risk["prior"], risk["weight"]
     probabilities = {
-        key: (successes[key] + PRIOR_WEIGHT * prior) / (count + PRIOR_WEIGHT)
-        for key, count in observed.items()
+        (row["bikes"], row["falling"], row["hour"]): (row["k"] + weight * prior) / (row["n"] + weight)
+        for row in risk["groups"]
     }
     return prior, probabilities
+
+
+def fit_bucket(frames: list[dict], events: dict, tz: ZoneInfo) -> tuple[float, dict]:
+    return model_from_risk(fit_risk(frames, events, tz))
+
+
+def risk_thresholds(model: tuple[float, dict]) -> set[float]:
+    prior, probabilities = model
+    return {1 - rate for rate in (*probabilities.values(), prior)}
 
 
 def rank_policy(frames, decisions, rule, horizon, model):
@@ -93,7 +115,6 @@ def rank_policy(frames, decisions, rule, horizon, model):
         return ordered, thresholds
     prior, probabilities = model
     ordered = []
-    thresholds = {1 - rate for rate in (*probabilities.values(), prior)}
     for frame, decision in zip(frames, decisions, strict=True):
         candidates = sorted(
             ((1 - probabilities.get(bucket(candidate, decision.shift_hour), prior), candidate)
@@ -101,7 +122,7 @@ def rank_policy(frames, decisions, rule, horizon, model):
             key=lambda row: (row[0], row[1]["bikes"], -row[1]["drop"], row[1]["id"]),
         )
         ordered.append((decision, candidates))
-    return ordered, sorted(thresholds)
+    return ordered, sorted(risk_thresholds(model))
 
 
 def count_confirmed(calls, events):
@@ -179,12 +200,13 @@ def fit_october(meta, areas):
                          and frame["ts"] <= max_fit_timestamp]
         bucket_events = {(event["id"], event["ts"]): event for event in area["episodes"]
                          if event["day"] in fit_days}
-        model = fit_bucket(bucket_frames, bucket_events, tz)
+        risk = fit_risk(bucket_frames, bucket_events, tz)
+        model = model_from_risk(risk)
         frames = [frame for frame in area["frames"] if frame["day"] in selection_days]
         episodes = [event for event in area["episodes"] if event["day"] in selection_days]
         scenarios = best_policies(frames, episodes, tz, meta["horizon_min"], model)
         results[area["id"]] = {"name": area["name"], "bbox": area["bbox"], "model": model,
-                               "scenarios": scenarios}
+                               "risk": risk, "scenarios": scenarios}
     return results, fit_days, selection_days
 
 
@@ -216,7 +238,8 @@ def run_november(meta, areas, frozen):
                 row["false_limit_met"] = row["false"] <= scenario["false_limit"] * len(shifts)
                 scenario["test"] = row
             del ranked
-        results.append({"id": area["id"], "name": area["name"], "baseline": baseline, "scenarios": scenarios})
+        results.append({"id": area["id"], "name": area["name"], "risk": frozen[area["id"]]["risk"],
+                        "baseline": baseline, "scenarios": scenarios})
     return results
 
 
@@ -255,7 +278,7 @@ def main():
             "rules": [{"id": rule, "name": name} for rule, name in RULES.items()],
         }
         if args.calibration_only:
-            results = [{"id": key, "name": item["name"], "scenarios": item["scenarios"]}
+            results = [{"id": key, "name": item["name"], "risk": item["risk"], "scenarios": item["scenarios"]}
                        for key, item in frozen.items()]
         else:
             november, areas = load_external_study(args.test_db)
