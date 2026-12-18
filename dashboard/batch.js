@@ -48,25 +48,31 @@
     return n;
   }
 
-  function parse(text) {
+  function read(text, snapshot) {
+    const hint = snapshot ? 'Нужны столбцы «Станция;Сейчас» или «station,now» в UTF-8.' : headerHint;
     const separator = text.trimStart().match(/[,;\t]/)?.[0];
-    if (!separator) throw new Error(headerHint);
+    if (!separator) throw new Error(hint);
     const rows = records(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), separator);
     const header = rows.next().value?.fields;
-    if (header?.length !== 3 || !['станция;было;сейчас', 'station;before;now'].includes(header.join(';').toLowerCase())) {
-      throw new Error(headerHint);
+    const labels = snapshot ? ['станция;сейчас', 'station;now'] : ['станция;было;сейчас', 'station;before;now'];
+    if (header?.length !== (snapshot ? 2 : 3) || !labels.includes(header.join(';').toLowerCase())) {
+      throw new Error(hint);
     }
 
     const names = new Map(), stations = [];
     for (const {line, fields} of rows) {
       if (stations.length >= maxStations) throw new Error(`Разделите файл на части по ${maxStations} станций или меньше.`);
-      if (fields.length !== 3) throw new Error(`Строка ${line}. Нужны название станции и два количества велосипедов.`);
+      if (fields.length !== header.length) {
+        throw new Error(snapshot ? `Строка ${line}. Нужны станция и текущий остаток.`
+          : `Строка ${line}. Нужны название станции и два количества велосипедов.`);
+      }
       const [name, before, now] = fields;
       if (!name) throw new Error(`Строка ${line}. Введите название станции.`);
       const key = name.normalize().toLowerCase();
       if (names.has(key)) throw new Error(`Строка ${line}. Эта станция уже есть в строке ${names.get(key)}.`);
       names.set(key, line);
-      stations.push({name, before: count(before, header[1], line), now: count(now, header[2], line)});
+      if (snapshot) stations.push({name, now: count(fields[1], header[1], line)});
+      else stations.push({name, before: count(before, header[1], line), now: count(now, header[2], line)});
     }
     if (!stations.length) throw new Error('Под заголовком добавьте хотя бы одну станцию.');
     return stations;
@@ -83,7 +89,7 @@
     return '\uFEFF' + rows.map(row => row.map(escapeCell).join(';')).join('\r\n') + '\r\n';
   }
 
-  const csv = {parse, stringify};
+  const csv = {parse: text => read(text, false), parseSnapshot: text => read(text, true), stringify};
   if (typeof window !== 'undefined') window.CitiBikeCSV = csv;
   if (typeof module !== 'undefined' && module.exports) module.exports = csv;
 })();

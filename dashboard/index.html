@@ -3,28 +3,129 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Проверьте, пройдёт ли станция Citi Bike порог для пополнения. Оценка по двум замерам или по списку из CSV.">
-  <title>Оценка станции · Citi Bike</title>
+  <meta name="description" content="Сравните станции Citi Bike по истории дефицитов или загрузите свой список. Проверьте результаты на декабрьском архиве.">
+  <title>Приоритет станций · Citi Bike</title>
   <link rel="stylesheet" href="styles.css?v=6">
   <link rel="stylesheet" href="assessment.css?v=6">
+  <link rel="stylesheet" href="history.css?v=2">
   <script defer src="november.js?v=3"></script>
-  <script defer src="batch.js"></script>
+  <script defer src="batch.js?v=2"></script>
   <script defer src="risk.js?v=3"></script>
   <script defer src="assessment.js?v=6"></script>
+  <script defer src="history-data.js?v=2"></script>
+  <script defer src="history-risk.js?v=1"></script>
+  <script defer src="history-view.js?v=3"></script>
 </head>
 <body>
-  <a class="skip" href="#overview">К содержанию</a>
+  <a class="skip" href="#content">К содержанию</a>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="#overview">Citi Bike</a>
+      <a class="brand" href="#priority">Citi Bike</a>
       <nav aria-label="Разделы">
-        <a href="#overview" aria-current="page">Оценить станцию</a>
-        <a href="#november-results">Проверка модели</a>
+        <a href="#priority" id="nav-priority" aria-current="page">Приоритет станций</a>
+        <a href="#overview" id="nav-overview">Оценка по району</a>
         <a href="archive.html">Архив на карте</a>
       </nav>
     </div>
   </header>
-  <main id="overview">
+  <main id="content">
+    <div id="priority" hidden>
+      <div class="intro">
+        <h1>Какую станцию проверить первой?</h1>
+        <p>На двух станциях осталось по одному велосипеду. Выберите район и время или загрузите свой список.</p>
+      </div>
+      <section class="workbench" aria-label="Сравнить приоритет станций">
+        <div class="inputs">
+          <div class="switch" role="group" aria-label="Способ сравнения">
+            <button type="button" id="pair-mode" aria-pressed="true">Две станции</button>
+            <button type="button" id="queue-mode" aria-pressed="false">Список из CSV</button>
+          </div>
+          <label>Район Нью-Йорка<select id="history-area"></select></label>
+          <div class="history-time">
+            <label>День недели<select id="history-day"></select></label>
+            <div class="observation">
+              <div><label for="history-hour">Время</label><button type="button" class="link" id="history-now">Сейчас</button></div>
+              <input id="history-hour" type="time" step="60" required value="13:15">
+            </div>
+          </div>
+          <div id="pair-fields">
+            <label>Станция А<select id="station-a"></select></label>
+            <label>Станция Б<select id="station-b"></select></label>
+            <button type="button" class="link" id="restore-pair">Вернуть пример из архива</button>
+          </div>
+          <div id="queue-fields" hidden>
+            <p>Один район и один замер на весь файл. Укажите название или ID станции и остаток велосипедов.</p>
+            <div class="upload-row">
+              <input id="queue-input" type="file" accept=".csv,text/csv,.tsv" hidden>
+              <button type="button" class="primary" id="queue-choose">Открыть CSV</button>
+              <button type="button" class="link" id="queue-sample">Показать пример</button>
+            </div>
+            <p><a id="queue-template" download="stations.csv">Скачать пример</a> · <a id="queue-catalog" download="catalog.csv">Названия и ID</a></p>
+            <p class="hint">«Станция;Сейчас» · UTF-8 · до 2 МБ и 5 000 строк. Файл остаётся в браузере.</p>
+            <p role="alert" id="queue-error" hidden></p>
+          </div>
+        </div>
+        <div class="answer">
+          <div aria-live="polite" aria-atomic="true">
+            <p class="caption" id="priority-caption"></p>
+            <h2 id="priority-name"></h2>
+            <p id="priority-why"></p>
+            <details id="actual-outcome" hidden>
+              <summary>Что произошло дальше?</summary>
+              <p id="actual-text"></p>
+            </details>
+          </div>
+          <div id="priority-pair"></div>
+          <p id="priority-note" class="hint"></p>
+          <details id="priority-math">
+            <summary>Как получились баллы</summary>
+            <p>Чем чаще после похожего замера станция пустела в течение получаса и оставляла хотя бы 10 минут на реакцию, тем выше её приоритет.</p>
+            <p>Для станции берём четырёхчасовой интервал, отдельно для будней и выходных. Если наблюдений мало, больше веса получают история станции за все часы и история района в выбранный день недели и час.</p>
+            <p class="equation">Балл = 100 × (K + 24 × P) / (N + 24)</p>
+            <p>K — число замеров с ранним предупреждением, N — все подходящие замеры. P — среднее двух частот с поправкой на данные района. Если истории станции совсем нет, используем только частоту района в этот час.</p>
+            <div id="priority-calcs"></div>
+            <p>Балл помогает выстроить очередь. Его точность как вероятности отдельно не проверяли. Сравниваем баллы до округления. При равенстве первым идёт меньший ID.</p>
+            <a href="../reports/station_protocol.md">Полная формула и условия проверки</a>
+          </details>
+          <p id="queue-link" hidden><a href="#priority-list">Посмотреть весь список ↓</a></p>
+        </div>
+      </section>
+      <section id="priority-list" aria-labelledby="queue-title" hidden>
+        <div class="section-title">
+          <h2 id="queue-title">Приоритет по списку</h2>
+          <a id="queue-export" download="priorities.csv">Скачать CSV</a>
+        </div>
+        <p id="queue-source" class="hint"></p>
+        <table class="batch-table">
+          <thead><tr><th scope="col">Станция</th><th scope="col">Остаток</th><th scope="col">Балл</th><th scope="col">Статус</th></tr></thead>
+          <tbody id="queue-body"></tbody>
+        </table>
+        <button type="button" id="queue-more" class="link">Ещё 20 станций</button>
+      </section>
+      <section class="review" id="history-review" aria-labelledby="history-heading">
+        <h2 id="history-heading">Что дала история станций</h2>
+        <p class="hint" id="history-period"></p>
+        <p id="history-readout"></p>
+        <details class="more" id="history-cases">
+          <summary>Что случилось на станциях из примера</summary>
+          <div id="case-content"></div>
+        </details>
+        <details class="more">
+          <summary>Как сравнивали очереди и где есть сомнения</summary>
+          <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило брало первую по идентификатору, второе ставило выше станции с большим баллом. Для обеих действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
+          <table class="day-results">
+            <caption>Все смены и оба района за 7–16 декабря 2026 года</caption>
+            <thead><tr><th scope="col">Что произошло за полчаса</th><th scope="col">По остатку</th><th scope="col">С историей</th></tr></thead>
+            <tbody id="history-comparison"></tbody>
+          </table>
+          <p>Предупреждение засчитываем, если станция опустела за полчаса и спустя минимум 10 минут после сигнала там ещё был велосипед до первого нуля.</p>
+          <p id="history-robustness"></p>
+          <p id="area-evidence"></p>
+          <a href="../reports/station_history.md">Разбор результатов</a> · <a href="../reports/station_shifts.csv">Данные по сменам</a>
+        </details>
+      </section>
+    </div>
+    <div id="overview">
     <div class="intro">
       <h1>Пора пополнить станцию?</h1>
       <p id="interval">Укажите число доступных велосипедов при двух последних замерах по времени Нью-Йорка.</p>
@@ -185,6 +286,7 @@
           <p><a href="../reports/tuning.md">Расчёты по районам</a> · <a href="../reports/recommendations.md">План пилота</a> · <a href="../reports/methodology.md">Методика</a></p>
         </details>
       </section>
+    </div>
     </div>
   </main>
   <footer>

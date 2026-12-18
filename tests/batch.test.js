@@ -55,3 +55,18 @@ test('Excel export preserves special characters and neutralizes formulas', () =>
     assert.equal(result.name, "'" + unsafe.replace('\r', '\n'));
   }
 });
+
+test('one snapshot parses independently from the legacy two-reading CSV', () => {
+  const {parseSnapshot} = require('../dashboard/batch.js');
+  const actual = [{name: '34 Ave & 83 St', now: 1}, {name: '2009671276352543716', now: 0}];
+  for (const heading of ['Станция;Сейчас', 'station,now', 'station\tnow']) {
+    const sep = heading.match(/[,;\t]/)[0];
+    const single = [heading, ...actual.map(r => [r.name, r.now].join(sep))].join('\r\n');
+    assert.deepEqual(parseSnapshot(single), actual);
+    assert.throws(() => parse(single));
+  }
+  assert.throws(() => parseSnapshot('Станция;Сейчас\nа;1\nА;2'), /Строка 3/);
+  assert.throws(() => parseSnapshot('station,now\nx,-1'));
+  assert.throws(() => parseSnapshot('station,now\nx,1,1'));
+  assert.throws(() => parseSnapshot(header + '\nA;1;2'));
+});

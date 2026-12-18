@@ -1,0 +1,282 @@
+{
+  "totals": {
+    "stock": {
+      "issued": 588,
+      "early": 37,
+      "no_zero": 419,
+      "short_or_uncertain": 129,
+      "unknown": 3
+    },
+    "no_station": {
+      "issued": 588,
+      "early": 55,
+      "no_zero": 388,
+      "short_or_uncertain": 140,
+      "unknown": 5
+    },
+    "station": {
+      "issued": 588,
+      "early": 58,
+      "no_zero": 380,
+      "short_or_uncertain": 146,
+      "unknown": 4
+    },
+    "calendar": {
+      "issued": 588,
+      "early": 60,
+      "no_zero": 397,
+      "short_or_uncertain": 128,
+      "unknown": 3
+    },
+    "full": {
+      "issued": 588,
+      "early": 63,
+      "no_zero": 389,
+      "short_or_uncertain": 133,
+      "unknown": 3
+    },
+    "stock_reverse": {
+      "issued": 588,
+      "early": 50,
+      "no_zero": 420,
+      "short_or_uncertain": 111,
+      "unknown": 7
+    },
+    "calendar_reverse": {
+      "issued": 588,
+      "early": 60,
+      "no_zero": 397,
+      "short_or_uncertain": 128,
+      "unknown": 3
+    }
+  },
+  "differences": {
+    "no_station": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 18,
+      "interval_early": [
+        1,
+        34
+      ],
+      "delta_no_zero": -31,
+      "interval_no_zero": [
+        -56,
+        -7
+      ]
+    },
+    "station": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 21,
+      "interval_early": [
+        7,
+        35
+      ],
+      "delta_no_zero": -39,
+      "interval_no_zero": [
+        -66,
+        -14
+      ]
+    },
+    "calendar": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 23,
+      "interval_early": [
+        5,
+        38
+      ],
+      "delta_no_zero": -22,
+      "interval_no_zero": [
+        -38,
+        -9
+      ]
+    },
+    "full": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 26,
+      "interval_early": [
+        11,
+        38
+      ],
+      "delta_no_zero": -30,
+      "interval_no_zero": [
+        -46,
+        -15
+      ]
+    },
+    "stock_reverse": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 13,
+      "interval_early": [
+        -10,
+        38
+      ],
+      "delta_no_zero": 1,
+      "interval_no_zero": [
+        -19,
+        22
+      ]
+    },
+    "calendar_reverse": {
+      "days": 10,
+      "matching_shifts": 60,
+      "total_shifts": 60,
+      "delta_early": 23,
+      "interval_early": [
+        5,
+        38
+      ],
+      "delta_no_zero": -22,
+      "interval_no_zero": [
+        -38,
+        -9
+      ]
+    }
+  },
+  "orderSensitivity": {
+    "issued": [
+      588,
+      588.0,
+      588
+    ],
+    "early": [
+      28,
+      41.5,
+      54
+    ],
+    "no_zero": [
+      411,
+      436.0,
+      462
+    ]
+  },
+  "areas": {
+    "manhattan": {
+      "testStations": 239,
+      "oneBikeStations": 125,
+      "oneBikeWithoutHistory": 5,
+      "newStationIDs": [],
+      "eligibleEpisodes": 618,
+      "results": {
+        "stock": {
+          "issued": 288,
+          "early": 23,
+          "no_zero": 170,
+          "short_or_uncertain": 92,
+          "unknown": 3
+        },
+        "calendar": {
+          "issued": 288,
+          "early": 26,
+          "no_zero": 168,
+          "short_or_uncertain": 91,
+          "unknown": 3
+        }
+      }
+    },
+    "queens": {
+      "testStations": 212,
+      "oneBikeStations": 143,
+      "oneBikeWithoutHistory": 2,
+      "newStationIDs": [],
+      "eligibleEpisodes": 1425,
+      "results": {
+        "stock": {
+          "issued": 300,
+          "early": 14,
+          "no_zero": 249,
+          "short_or_uncertain": 37,
+          "unknown": 0
+        },
+        "calendar": {
+          "issued": 300,
+          "early": 34,
+          "no_zero": 229,
+          "short_or_uncertain": 37,
+          "unknown": 0
+        }
+      }
+    }
+  },
+  "selected": "calendar",
+  "stationCount": 451,
+  "first": "2026-12-07",
+  "last": "2026-12-16",
+  "validation": {
+    "calendar": {
+      "issued": 796,
+      "early": 74,
+      "no_zero": 541,
+      "short_or_uncertain": 180,
+      "unknown": 1
+    },
+    "full": {
+      "issued": 796,
+      "early": 73,
+      "no_zero": 543,
+      "short_or_uncertain": 179,
+      "unknown": 1
+    },
+    "no_station": {
+      "issued": 795,
+      "early": 63,
+      "no_zero": 568,
+      "short_or_uncertain": 162,
+      "unknown": 2
+    },
+    "station": {
+      "issued": 796,
+      "early": 62,
+      "no_zero": 557,
+      "short_or_uncertain": 175,
+      "unknown": 2
+    },
+    "stock": {
+      "issued": 795,
+      "early": 58,
+      "no_zero": 613,
+      "short_or_uncertain": 123,
+      "unknown": 1
+    }
+  },
+  "freezeSHA256": "e09ec9e53025e8118881875a0b08a457a4997de828f8799fd70485f88587ccb5",
+  "reverse": {
+    "days": 10,
+    "matching_shifts": 60,
+    "total_shifts": 60,
+    "delta_early": 10,
+    "interval_early": [
+      -6,
+      25
+    ],
+    "delta_no_zero": -23,
+    "interval_no_zero": [
+      -41,
+      -9
+    ]
+  },
+  "versusNoStation": {
+    "days": 10,
+    "matching_shifts": 60,
+    "total_shifts": 60,
+    "delta_early": 5,
+    "interval_early": [
+      -10,
+      19
+    ],
+    "delta_no_zero": 9,
+    "interval_no_zero": [
+      -10,
+      31
+    ]
+  }
+}

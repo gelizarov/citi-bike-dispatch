@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -27,6 +28,7 @@ AREAS = (
     ("manhattan", "Нижний Манхэттен", BBOX),
     ("queens", "Джексон-Хайтс и Элмхёрст", (40.730, -73.921, 40.780, -73.868)),
 )
+FrameEnricher = Callable[[sqlite3.Connection, dict[int, dict]], None]
 
 
 def open_database(path: Path) -> sqlite3.Connection:
@@ -42,6 +44,9 @@ def partition_history(
     dates: list[date],
     bbox: tuple[float, float, float, float],
     split: str,
+    *,
+    enrich: FrameEnricher | None = None,
+    max_bikes: int | None = None,
 ) -> tuple[list[dict], list[dict], list[dict], int]:
     """Use a separate outcome window for each chronological partition."""
     with closing(open_database(db_path)) as db:
@@ -65,15 +70,17 @@ def partition_history(
                 m.alternatives, m.unknown_neighbors, o.event_ts, o.outcome_unknown
             FROM station_mart AS m
             JOIN decision_times AS d USING (observed_at)
-            LEFT JOIN candidate_outcomes AS o USING (observed_at, station_id)
+            LEFT JOIN candidate_outcomes AS o
+                ON o.observed_at = m.observed_at AND o.station_id = m.station_id
+                AND (:cap IS NULL OR m.bikes <= :cap)
             WHERE m.bikes IS NOT NULL
             ORDER BY m.observed_at, m.station_id
-            """
+            """, {"cap": max_bikes},
         ):
             frame = frames[row["observed_at"]]
             station_id = station_ids[row["station_id"]]
             frame["availability"].append([station_id, row["bikes"]])
-            if row["bikes"] > 0:
+            if row["bikes"] > 0 and (max_bikes is None or row["bikes"] <= max_bikes):
                 observed_onset = row["event_ts"] is not None
                 frame["candidates"].append({
                     "id": station_id,
@@ -84,6 +91,9 @@ def partition_history(
                     "event_ts": row["event_ts"],
                     "hit": None if row["outcome_unknown"] and not observed_onset else observed_onset,
                 })
+
+        if enrich is not None:
+            enrich(db, frames)
 
         episodes = [
             {
@@ -137,7 +147,9 @@ def load_external_study(db_path: str | Path) -> tuple[dict, list[dict]]:
     return load_period(Path(db_path), external=True)
 
 
-def load_period(db_path: Path, *, external: bool) -> tuple[dict, list[dict]]:
+def load_period(
+    db_path: Path, *, external: bool, enrich: FrameEnricher | None = None, max_bikes: int | None = None,
+) -> tuple[dict, list[dict]]:
     with closing(open_database(db_path)) as db:
         observed_times = [
             row["observed_at"]
@@ -171,10 +183,10 @@ def load_period(db_path: Path, *, external: bool) -> tuple[dict, list[dict]]:
         development, development_episodes = [], []
         if development_dates:
             _, development, development_episodes, _ = partition_history(
-                db_path, observed_times, development_dates, bbox, "dev",
+                db_path, observed_times, development_dates, bbox, "dev", enrich=enrich, max_bikes=max_bikes,
             )
         stations, test, test_episodes, incomplete_test_windows = partition_history(
-            db_path, observed_times, test_dates, bbox, "test",
+            db_path, observed_times, test_dates, bbox, "test", enrich=enrich, max_bikes=max_bikes,
         )
         quality = area_quality(stations, bbox, development, test, test_episodes, incomplete_test_windows)
         if external:
