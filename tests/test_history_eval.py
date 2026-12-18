@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 
 from citibike.analytics import NYC
-from citibike.history_eval import paired_summary, replay
+from citibike.history_eval import compare_choices, paired_summary, replay
 
 
 DAY = "2026-11-11"
@@ -72,6 +72,24 @@ class HistoryReplayTests(unittest.TestCase):
         self.assertEqual(rows[1]["unknown"], 1)
         self.assertEqual(rows[1]["issued"], 1)
         self.assertEqual(rows[2]["issued"], 0)
+
+    def test_choice_diagnostics_apply_cooldown_and_match_events_across_different_signal_times(self):
+        # The 08:00 and 08:48 quota slots are both still available at 08:55.
+        area = sample(frame("08:55", station("a"), station("b", score=1)),
+                      frame("09:00", station("a"), station("b", score=1)),
+                      frame("09:40", station("c"), station("d", score=1)),
+                      frame("10:25", station("e"), station("x", bikes=2)))
+        onset = frame("09:20")["ts"]
+        area["episodes"] = [{"id": "a", "ts": onset, "previous_ts": onset - 300}]
+        for f in area["frames"][1:3]:
+            f["candidates"][0].update(hit=True, event_ts=onset)
+
+        facts = compare_choices(area, lambda c, when: c["score"])
+        self.assertEqual(facts["baseline"], {"single": 2, "median": 1.5})
+        self.assertEqual(facts["ranked"], facts["baseline"])
+        self.assertEqual((facts["sameTime"], facts["sameStationAtSameTime"]), (4, 1))
+        self.assertEqual((facts["earlyBoth"], facts["earlyBaselineOnly"], facts["earlyRankedOnly"]),
+                         (1, 0, 0))
 
     def test_rejects_bad_scores_missing_and_duplicate_frames(self):
         area = sample(frame("08:00", station("a")))

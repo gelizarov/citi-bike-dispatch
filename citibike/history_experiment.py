@@ -12,7 +12,7 @@ from statistics import median
 from .analytics import ROOT, write_text
 from .comparison import FIELDS
 from .history_data import load_history
-from .history_eval import paired_summary, replay
+from .history_eval import compare_choices, paired_summary, replay
 from .station_history import CONTROLS, VARIANTS, WEIGHTS, add_period, estimate, new_area
 from .study import AREAS
 from .tune_dispatch import confirmed
@@ -141,6 +141,61 @@ def diagnostics(area, model, results, selected):
     }
 
 
+def area_summary(results, selected, area_id):
+    """Exploratory breakdown after selection. Keep the two policies fixed."""
+    def rows(rule):
+        return [r for r in results[rule] if r["area"] == area_id]
+
+    before, after = rows(CONTROL), rows(selected)
+    trend = {}
+    for day in sorted({r["date"] for r in before}):
+        trend[day] = (sum(r["early"] for r in after if r["date"] == day)
+                      - sum(r["early"] for r in before if r["date"] == day))
+    rev = {rule: rows(rule + "_reverse") for rule in (CONTROL, selected)}
+    return {
+        "comparison": paired_summary(before, after),
+        "dayDifferences": trend,
+        "shifts": {str(h): {rule: sum(r["early"] for r in values if r["hour"] == h)
+                            for rule, values in ((CONTROL, before), (selected, after))}
+                   for h in sorted({r["hour"] for r in before})},
+        "reverse": {
+            "results": {rule: totals(values) for rule, values in rev.items()},
+            "comparison": paired_summary(rev[CONTROL], rev[selected]),
+        },
+    }
+
+
+def daily_chart(areas):
+    """Render the paired daily differences in the README without a plotting dependency."""
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="310" viewBox="0 0 900 310">',
+        '<title>Разница ранних предупреждений по дням, 7–16 декабря 2026 года</title>',
+        '<rect width="900" height="310" fill="#fafbf9"/>',
+        '<g font-family="Arial, Helvetica, sans-serif" fill="#1e362c">',
+        '<text x="24" y="34" font-size="18">Ранние предупреждения за день · история станции минус правило по ID</text>',
+    ]
+    peak = max(abs(v) for a in areas.values() for v in a["dayDifferences"].values())
+    scale = 91 / max(peak, 1)
+    for left, (area_id, title) in zip((24, 474), (("manhattan", "Нижний Манхэттен"), ("queens", "Куинс"))):
+        days = areas[area_id]["dayDifferences"]
+        parts.append(f'<text x="{left}" y="77" font-size="21" font-weight="bold">{title}</text>')
+        parts.append(f'<path d="M{left} 194h400" stroke="#99a9a0"/>')
+        for i, (day, value) in enumerate(sorted(days.items())):
+            x = left + 20 + i * 40
+            height = abs(value) * scale
+            color = "#146346" if value > 0 else "#a04023" if value < 0 else "#63736a"
+            y = 194 - height if value > 0 else 194
+            label = f"{value:+d}".replace("-", "−") if value else "0"
+            baseline = y - 7 if value >= 0 else y + height + 18
+            parts.extend([
+                f'<rect x="{x-13}" y="{y:g}" width="26" height="{height:g}" fill="{color}"/>',
+                f'<text x="{x}" y="{baseline:g}" font-size="16" text-anchor="middle" fill="{color}">{label}</text>',
+                f'<text x="{x}" y="293" font-size="16" text-anchor="middle">{int(day[-2:])}</text>',
+            ])
+    parts.append('</g></svg>')
+    return "\n".join(parts) + "\n"
+
+
 def test():
     payload = json.loads(FROZEN.read_text(encoding="utf-8"))
     models, selected = payload["models"], payload["variant"]
@@ -163,10 +218,19 @@ def test():
         "reverse": paired_summary(reverse[CONTROL], reverse[selected]),
         "versusNoStation": paired_summary(results["no_station"], results[selected]),
     })
+    for area in data:
+        key = area["id"]
+        facts = summary["areas"][key]
+        facts.update(area_summary(results, selected, key))
+        facts["choices"] = compare_choices(
+            area, lambda c, when: estimate(models[key], c, when, selected)
+        )
+        print(key, facts["choices"])
     for name, rows in results.items():
         print("Проверка", name, totals(rows))
     print(summary["differences"][selected], "Обратный ID", summary["reverse"])
     export_csv(payload["validation"], results)
+    write_text(ROOT / "reports" / "daily_warnings.svg", daily_chart(summary["areas"]))
     write_text(ROOT / "reports" / "station_results.json",
                json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     # Keep one station per line, so the exported model remains reviewable.
@@ -201,6 +265,17 @@ def check_export():
                      "versusNoStation": paired_summary(final["no_station"], final[selected])}
     if any(published[k] != value for k, value in reconstructed.items()):
         raise ValueError("CSV не совпадает с опубликованными итогами.")
+    for key, _, _ in AREAS:
+        expected = area_summary(final, selected, key)
+        facts = published["areas"][key]
+        for rule in (CONTROL, selected):
+            if facts["results"][rule] != totals([r for r in final[rule] if r["area"] == key]):
+                raise ValueError(f"Итоги по району {key} расходятся со сменами.")
+        if any(facts[k] != value for k, value in expected.items()):
+            raise ValueError(f"Проверка по району {key} не совпадает с CSV.")
+        print(key, expected["comparison"], "Обратный ID", expected["reverse"]["comparison"]["delta_early"])
+    if daily_chart(published["areas"]) != (ROOT / "reports" / "daily_warnings.svg").read_text(encoding="utf-8"):
+        raise ValueError("График в README не совпадает с результатами по дням.")
     script = (ROOT / "dashboard" / "history-data.js").read_text(encoding="utf-8")
     page = json.loads(script.removeprefix("window.CITI_STATIONS = ").strip().removesuffix(";"))
     payload = {"variant": selected, "models": page["models"], "validation": validation, "blocks": BLOCKS[:3]}

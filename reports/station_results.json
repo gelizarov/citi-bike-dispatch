@@ -181,6 +181,95 @@
           "short_or_uncertain": 91,
           "unknown": 3
         }
+      },
+      "comparison": {
+        "days": 10,
+        "matching_shifts": 30,
+        "total_shifts": 30,
+        "delta_early": 3,
+        "interval_early": [
+          -8,
+          13
+        ],
+        "delta_no_zero": -2,
+        "interval_no_zero": [
+          -12,
+          10
+        ]
+      },
+      "dayDifferences": {
+        "2026-12-07": 2,
+        "2026-12-08": -2,
+        "2026-12-09": 3,
+        "2026-12-10": 1,
+        "2026-12-11": 0,
+        "2026-12-12": 0,
+        "2026-12-13": 0,
+        "2026-12-14": 0,
+        "2026-12-15": 2,
+        "2026-12-16": -3
+      },
+      "shifts": {
+        "0": {
+          "stock": 5,
+          "calendar": 6
+        },
+        "8": {
+          "stock": 10,
+          "calendar": 13
+        },
+        "16": {
+          "stock": 8,
+          "calendar": 7
+        }
+      },
+      "reverse": {
+        "results": {
+          "stock": {
+            "issued": 288,
+            "early": 26,
+            "no_zero": 180,
+            "short_or_uncertain": 78,
+            "unknown": 4
+          },
+          "calendar": {
+            "issued": 288,
+            "early": 26,
+            "no_zero": 168,
+            "short_or_uncertain": 91,
+            "unknown": 3
+          }
+        },
+        "comparison": {
+          "days": 10,
+          "matching_shifts": 30,
+          "total_shifts": 30,
+          "delta_early": 0,
+          "interval_early": [
+            -6,
+            8
+          ],
+          "delta_no_zero": -12,
+          "interval_no_zero": [
+            -24,
+            -1
+          ]
+        }
+      },
+      "choices": {
+        "baseline": {
+          "single": 135,
+          "median": 2.0
+        },
+        "ranked": {
+          "single": 136,
+          "median": 2.0
+        },
+        "sameTime": 288,
+        "sameStationAtSameTime": 172,
+        "earlyBoth": 12,
+        "earlyBaselineOnly": 11,
+        "earlyRankedOnly": 14
       }
     },
     "queens": {
@@ -204,6 +293,95 @@
           "short_or_uncertain": 37,
           "unknown": 0
         }
+      },
+      "comparison": {
+        "days": 10,
+        "matching_shifts": 30,
+        "total_shifts": 30,
+        "delta_early": 20,
+        "interval_early": [
+          7,
+          32
+        ],
+        "delta_no_zero": -20,
+        "interval_no_zero": [
+          -33,
+          -8
+        ]
+      },
+      "dayDifferences": {
+        "2026-12-07": -2,
+        "2026-12-08": 3,
+        "2026-12-09": 2,
+        "2026-12-10": 2,
+        "2026-12-11": 5,
+        "2026-12-12": 4,
+        "2026-12-13": 2,
+        "2026-12-14": 2,
+        "2026-12-15": 3,
+        "2026-12-16": -1
+      },
+      "shifts": {
+        "0": {
+          "stock": 3,
+          "calendar": 11
+        },
+        "8": {
+          "stock": 7,
+          "calendar": 15
+        },
+        "16": {
+          "stock": 4,
+          "calendar": 8
+        }
+      },
+      "reverse": {
+        "results": {
+          "stock": {
+            "issued": 300,
+            "early": 24,
+            "no_zero": 240,
+            "short_or_uncertain": 33,
+            "unknown": 3
+          },
+          "calendar": {
+            "issued": 300,
+            "early": 34,
+            "no_zero": 229,
+            "short_or_uncertain": 37,
+            "unknown": 0
+          }
+        },
+        "comparison": {
+          "days": 10,
+          "matching_shifts": 30,
+          "total_shifts": 30,
+          "delta_early": 10,
+          "interval_early": [
+            -5,
+            26
+          ],
+          "delta_no_zero": -11,
+          "interval_no_zero": [
+            -23,
+            0
+          ]
+        }
+      },
+      "choices": {
+        "baseline": {
+          "single": 0,
+          "median": 20.0
+        },
+        "ranked": {
+          "single": 0,
+          "median": 20.0
+        },
+        "sameTime": 300,
+        "sameStationAtSameTime": 29,
+        "earlyBoth": 2,
+        "earlyBaselineOnly": 12,
+        "earlyRankedOnly": 32
       }
     }
   },

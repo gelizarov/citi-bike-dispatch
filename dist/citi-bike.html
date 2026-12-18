@@ -606,20 +606,20 @@ select { min-height: 41px; font-size: 14px; font-weight: 460; padding: 7px 25px 
         <p class="hint" id="history-period"></p>
         <p id="history-readout"></p>
         <details class="more" id="history-cases">
-          <summary>Что случилось на станциях из примера</summary>
+          <summary>Два примера из выбранного района</summary>
           <div id="case-content"></div>
         </details>
         <details class="more">
           <summary>Как сравнивали очереди и где есть сомнения</summary>
-          <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило брало первую по идентификатору, второе ставило выше станции с большим баллом. Для обеих действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
+          <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило выбирало станцию с меньшим ID, второе отдавало приоритет большему баллу. Для обеих очередей действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
           <table class="day-results">
-            <caption>Все смены и оба района за 7–16 декабря 2026 года</caption>
-            <thead><tr><th scope="col">Что произошло за полчаса</th><th scope="col">По остатку</th><th scope="col">С историей</th></tr></thead>
+            <caption id="history-table-title"></caption>
+            <thead><tr><th scope="col">Что произошло за полчаса</th><th scope="col">По ID</th><th scope="col">С историей</th></tr></thead>
             <tbody id="history-comparison"></tbody>
           </table>
           <p>Предупреждение засчитываем, если станция опустела за полчаса и спустя минимум 10 минут после сигнала там ещё был велосипед до первого нуля.</p>
           <p id="history-robustness"></p>
-          <p id="area-evidence"></p>
+          <p>Сравнение основано на десяти днях архивных замеров. Выезды бригад и минуты простоя здесь не измерялись.</p>
           <a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/reports/station_history.md">Разбор результатов</a> · <a href="https://github.com/gelizarov/citi-bike-dispatch/blob/main/reports/station_shifts.csv">Данные по сменам</a>
         </details>
       </section>
@@ -2589,7 +2589,7 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
 "loss15":[428,47],"name":"65 St & Broadway","totals":[431,8,21]},
 "ffef95fa-600b-4f08-b2ce-e8eb034ebfd8":{"local":{"0":[88,3,6],"1":[96,4,13],"10":[42,2,8],"11":[56,8,21],"2":[84,9,22],"3":[57,6,34],"4":[120,19,84],"5":[161,11,37],"6":[49,6,14],"7":[40,8,16],"8":[32,6,20],"9":[35,3,15]},
 "loss15":[860,253],"name":"46 St & Queens Blvd","totals":[860,85,290]}},"totals":[150022,9614,26252],"trend":{"0:15:-1":[781,61,214],"0:15:0":[12808,383,974],"0:15:1":[703,27,94],"0:15:2":[63,3,15],"0:15:3":[12,1,5],"0:30:-1":[1298,87,294],"0:30:0":[11675,339,835],"0:30:1":[1112,36,116],"0:30:2":[150,9,26],"0:30:3":[42,0,16],"0:5:-1":[301,31,93],"0:5:0":[13821,438,1168],"0:5:1":[286,9,42],"0:5:2":[9,1,4],"0:5:3":[3,0,2],"0:60:-1":[2084,132,386],"0:60:0":[9861,251,646],"0:60:1":[1692,68,181],"0:60:2":[340,12,40],"0:60:3":[133,7,30],"10:15:-1":[1005,102,295],"10:15:0":[5657,341,911],"10:15:1":[922,69,198],"10:15:2":[158,15,46],"10:15:3":[53,7,20],"10:30:-1":[1454,143,400],"10:30:0":[4636,270,707],"10:30:1":[1280,84,247],"10:30:2":[291,28,78],"10:30:3":[141,11,38],"10:5:-1":[428,46,126],"10:5:0":[6864,446,1206],"10:5:1":[457,39,124],"10:5:2":[41,3,9],"10:5:3":[9,2,5],"10:60:-1":[1786,137,427],"10:60:0":[3626,207,547],"10:60:1":[1522,120,309],"10:60:2":[536,42,109],"10:60:3":[330,29,80],"11:15:-1":[587,56,177],"11:15:0":[5343,240,630],"11:15:1":[597,47,114],"11:15:2":[84,11,29],"11:15:3":[22,1,5],"11:30:-1":[927,92,242],"11:30:0":[4553,184,473],"11:30:1":[882,48,145],"11:30:2":[193,23,65],"11:30:3":[78,9,29],"11:5:-1":[256,18,88],"11:5:0":[6083,319,804],"11:5:1":[273,20,60],"11:5:2":[19,0,5],"11:5:3":[4,0,1],"11:60:-1":[1360,103,280],"11:60:0":[3556,137,344],"11:60:1":[1159,79,183],"11:60:2":[318,19,70],"11:60:3":[242,19,80],"1:15:-1":[940,64,179],"1:15:0":[12504,673,1515],"1:15:1":[1100,120,285],"1:15:2":[136,15,58],"1:15:3":[39,7,19],"1:30:-1":[1459,94,235],"1:30:0":[11294,572,1284],"1:30:1":[1586,171,390],"1:30:2":[254,19,83],"1:30:3":[129,22,64],"1:5:-1":[391,32,82],"1:5:0":[13787,784,1809],"1:5:1":[507,57,149],"1:5:2":[30,4,13],"1:5:3":[4,1,3],"1:60:-1":[1968,109,269],"1:60:0":[9960,485,1069],"1:60:1":[2080,188,464],"1:60:2":[422,48,120],"1:60:3":[291,49,135],"2:15:-1":[2411,295,873],"2:15:0":[14547,1090,2987],"2:15:1":[2476,248,703],"2:15:2":[455,51,176],"2:15:3":[120,11,64],"2:30:-1":[3481,399,1191],"2:30:0":[11700,772,2146],"2:30:1":[3385,342,900],"2:30:2":[998,119,343],"2:30:3":[446,64,222],"2:5:-1":[1047,122,383],"2:5:0":[17694,1437,4009],"2:5:1":[1162,123,371],"2:5:2":[103,11,40],"2:5:3":[12,3,7],"2:60:-1":[4192,454,1297],"2:60:0":[8627,555,1490],"2:60:1":[3984,296,869],"2:60:2":[1723,190,496],"2:60:3":[1485,201,651],"3:15:-1":[3182,329,960],"3:15:0":[17513,1177,3069],"3:15:1":[2699,193,560],"3:15:2":[393,24,87],"3:15:3":[94,3,30],"3:30:-1":[4688,491,1322],"3:30:0":[14475,913,2447],"3:30:1":[3671,238,701],"3:30:2":[795,65,170],"3:30:3":[250,19,67],"3:5:-1":[1376,163,427],"3:5:0":[21094,1463,3941],"3:5:1":[1292,90,297],"3:5:2":[102,9,35],"3:5:3":[18,1,8],"3:60:-1":[6186,619,1648],"3:60:0":[11356,663,1804],"3:60:1":[4422,301,803],"3:60:2":[1297,101,292],"3:60:3":[620,42,160],"4:15:-1":[2513,212,701],"4:15:0":[13709,854,2371],"4:15:1":[2485,212,614],"4:15:2":[523,46,159],"4:15:3":[209,26,83],"4:30:-1":[3444,277,875],"4:30:0":[11362,681,1837],"4:30:1":[3158,268,765],"4:30:2":[959,75,248],"4:30:3":[516,49,203],"4:5:-1":[1185,90,378],"4:5:0":[16730,1140,3111],"4:5:1":[1323,98,359],"4:5:2":[159,19,64],"4:5:3":[41,3,16],"4:60:-1":[4279,323,980],"4:60:0":[9105,509,1398],"4:60:1":[3628,306,815],"4:60:2":[1367,112,337],"4:60:3":[1060,100,398],"5:15:-1":[1547,157,546],"5:15:0":[11720,654,1710],"5:15:1":[1580,131,395],"5:15:2":[267,18,80],"5:15:3":[92,6,41],"5:30:-1":[2270,195,674],"5:30:0":[9948,537,1391],"5:30:1":[2171,161,466],"5:30:2":[578,51,156],"5:30:3":[235,22,84],"5:5:-1":[704,78,286],"5:5:0":[13671,808,2222],"5:5:1":[752,72,238],"5:5:2":[71,7,23],"5:5:3":[12,1,5],"5:60:-1":[2944,233,753],"5:60:0":[7822,382,1017],"5:60:1":[2788,196,510],"5:60:2":[984,83,247],"5:60:3":[658,72,244],"6:15:-1":[391,42,115],"6:15:0":[5502,154,411],"6:15:1":[353,11,53],"6:15:2":[49,1,5],"6:15:3":[14,0,4],"6:30:-1":[648,44,151],"6:30:0":[4957,128,338],"6:30:1":[548,31,75],"6:30:2":[110,5,19],"6:30:3":[46,0,5],"6:5:-1":[152,16,49],"6:5:0":[5989,183,505],"6:5:1":[151,9,31],"6:5:2":[14,0,2],"6:5:3":[2,0,1],"6:60:-1":[1025,57,182],"6:60:0":[4180,94,264],"6:60:1":[743,42,96],"6:60:2":[234,6,25],"6:60:3":[127,9,21],"7:15:-1":[264,10,39],"7:15:0":[5445,153,347],"7:15:1":[268,21,30],"7:15:2":[23,0,2],"7:15:3":[2,0,0],"7:30:-1":[437,17,54],"7:30:0":[5045,130,297],"7:30:1":[471,33,60],"7:30:2":[41,4,7],"7:30:3":[8,0,0],"7:5:-1":[101,4,17],"7:5:0":[5789,176,392],"7:5:1":[107,4,9],"7:5:2":[5,0,0],"7:60:-1":[689,38,100],"7:60:0":[4501,108,238],"7:60:1":[728,29,61],"7:60:2":[51,6,13],"7:60:3":[33,3,6],"8:15:-1":[563,57,167],"8:15:0":[5276,366,882],"8:15:1":[817,69,179],"8:15:2":[113,6,30],"8:15:3":[26,4,10],"8:30:-1":[835,80,229],"8:30:0":[4453,309,724],"8:30:1":[1177,92,232],"8:30:2":[232,13,46],"8:30:3":[98,8,37],"8:5:-1":[249,26,80],"8:5:0":[6145,447,1081],"8:5:1":[369,28,96],"8:5:2":[28,1,10],"8:5:3":[4,0,1],"8:60:-1":[1021,118,300],"8:60:0":[3614,217,548],"8:60:1":[1482,119,273],"8:60:2":[431,25,66],"8:60:3":[247,23,81],"9:15:-1":[1017,122,368],"9:15:0":[6342,487,1229],"9:15:1":[1114,97,275],"9:15:2":[224,22,68],"9:15:3":[49,1,11],"9:30:-1":[1334,152,471],"9:30:0":[5299,417,1015],"9:30:1":[1529,107,317],"9:30:2":[453,45,119],"9:30:3":[130,8,28],"9:5:-1":[469,55,185],"9:5:0":[7667,615,1589],"9:5:1":[524,54,151],"9:5:2":[73,4,22],"9:5:3":[12,1,3],"9:60:-1":[1637,170,510],"9:60:0":[4088,330,845],"9:60:1":[1865,130,331],"9:60:2":[735,66,160],"9:60:3":[420,33,105]},
-"weights":{"clock":100,"local":24,"station":40,"trend":60}}},"summary":{"areas":{"manhattan":{"eligibleEpisodes":618,"newStationIDs":[],"oneBikeStations":125,"oneBikeWithoutHistory":5,"results":{"calendar":{"early":26,"issued":288,"no_zero":168,"short_or_uncertain":91,"unknown":3},"stock":{"early":23,"issued":288,"no_zero":170,"short_or_uncertain":92,"unknown":3}},"testStations":239},"queens":{"eligibleEpisodes":1425,"newStationIDs":[],"oneBikeStations":143,"oneBikeWithoutHistory":2,"results":{"calendar":{"early":34,"issued":300,"no_zero":229,"short_or_uncertain":37,"unknown":0},"stock":{"early":14,"issued":300,"no_zero":249,"short_or_uncertain":37,"unknown":0}},"testStations":212}},"differences":{"calendar":{"days":10,"delta_early":23,"delta_no_zero":-22,"interval_early":[5,38],"interval_no_zero":[-38,-9],"matching_shifts":60,"total_shifts":60},"calendar_reverse":{"days":10,"delta_early":23,"delta_no_zero":-22,"interval_early":[5,38],"interval_no_zero":[-38,-9],"matching_shifts":60,"total_shifts":60},"full":{"days":10,"delta_early":26,"delta_no_zero":-30,"interval_early":[11,38],"interval_no_zero":[-46,-15],"matching_shifts":60,"total_shifts":60},"no_station":{"days":10,"delta_early":18,"delta_no_zero":-31,"interval_early":[1,34],"interval_no_zero":[-56,-7],"matching_shifts":60,"total_shifts":60},"station":{"days":10,"delta_early":21,"delta_no_zero":-39,"interval_early":[7,35],"interval_no_zero":[-66,-14],"matching_shifts":60,"total_shifts":60},"stock_reverse":{"days":10,"delta_early":13,"delta_no_zero":1,"interval_early":[-10,38],"interval_no_zero":[-19,22],"matching_shifts":60,"total_shifts":60}},"first":"2026-12-07","freezeSHA256":"e09ec9e53025e8118881875a0b08a457a4997de828f8799fd70485f88587ccb5","last":"2026-12-16","orderSensitivity":{"early":[28,41.5,54],"issued":[588,588.0,588],"no_zero":[411,436.0,462]},
+"weights":{"clock":100,"local":24,"station":40,"trend":60}}},"summary":{"areas":{"manhattan":{"choices":{"baseline":{"median":2.0,"single":135},"earlyBaselineOnly":11,"earlyBoth":12,"earlyRankedOnly":14,"ranked":{"median":2.0,"single":136},"sameStationAtSameTime":172,"sameTime":288},"comparison":{"days":10,"delta_early":3,"delta_no_zero":-2,"interval_early":[-8,13],"interval_no_zero":[-12,10],"matching_shifts":30,"total_shifts":30},"dayDifferences":{"2026-12-07":2,"2026-12-08":-2,"2026-12-09":3,"2026-12-10":1,"2026-12-11":0,"2026-12-12":0,"2026-12-13":0,"2026-12-14":0,"2026-12-15":2,"2026-12-16":-3},"eligibleEpisodes":618,"newStationIDs":[],"oneBikeStations":125,"oneBikeWithoutHistory":5,"results":{"calendar":{"early":26,"issued":288,"no_zero":168,"short_or_uncertain":91,"unknown":3},"stock":{"early":23,"issued":288,"no_zero":170,"short_or_uncertain":92,"unknown":3}},"reverse":{"comparison":{"days":10,"delta_early":0,"delta_no_zero":-12,"interval_early":[-6,8],"interval_no_zero":[-24,-1],"matching_shifts":30,"total_shifts":30},"results":{"calendar":{"early":26,"issued":288,"no_zero":168,"short_or_uncertain":91,"unknown":3},"stock":{"early":26,"issued":288,"no_zero":180,"short_or_uncertain":78,"unknown":4}}},"shifts":{"0":{"calendar":6,"stock":5},"16":{"calendar":7,"stock":8},"8":{"calendar":13,"stock":10}},"testStations":239},"queens":{"choices":{"baseline":{"median":20.0,"single":0},"earlyBaselineOnly":12,"earlyBoth":2,"earlyRankedOnly":32,"ranked":{"median":20.0,"single":0},"sameStationAtSameTime":29,"sameTime":300},"comparison":{"days":10,"delta_early":20,"delta_no_zero":-20,"interval_early":[7,32],"interval_no_zero":[-33,-8],"matching_shifts":30,"total_shifts":30},"dayDifferences":{"2026-12-07":-2,"2026-12-08":3,"2026-12-09":2,"2026-12-10":2,"2026-12-11":5,"2026-12-12":4,"2026-12-13":2,"2026-12-14":2,"2026-12-15":3,"2026-12-16":-1},"eligibleEpisodes":1425,"newStationIDs":[],"oneBikeStations":143,"oneBikeWithoutHistory":2,"results":{"calendar":{"early":34,"issued":300,"no_zero":229,"short_or_uncertain":37,"unknown":0},"stock":{"early":14,"issued":300,"no_zero":249,"short_or_uncertain":37,"unknown":0}},"reverse":{"comparison":{"days":10,"delta_early":10,"delta_no_zero":-11,"interval_early":[-5,26],"interval_no_zero":[-23,0],"matching_shifts":30,"total_shifts":30},"results":{"calendar":{"early":34,"issued":300,"no_zero":229,"short_or_uncertain":37,"unknown":0},"stock":{"early":24,"issued":300,"no_zero":240,"short_or_uncertain":33,"unknown":3}}},"shifts":{"0":{"calendar":11,"stock":3},"16":{"calendar":8,"stock":4},"8":{"calendar":15,"stock":7}},"testStations":212}},"differences":{"calendar":{"days":10,"delta_early":23,"delta_no_zero":-22,"interval_early":[5,38],"interval_no_zero":[-38,-9],"matching_shifts":60,"total_shifts":60},"calendar_reverse":{"days":10,"delta_early":23,"delta_no_zero":-22,"interval_early":[5,38],"interval_no_zero":[-38,-9],"matching_shifts":60,"total_shifts":60},"full":{"days":10,"delta_early":26,"delta_no_zero":-30,"interval_early":[11,38],"interval_no_zero":[-46,-15],"matching_shifts":60,"total_shifts":60},"no_station":{"days":10,"delta_early":18,"delta_no_zero":-31,"interval_early":[1,34],"interval_no_zero":[-56,-7],"matching_shifts":60,"total_shifts":60},"station":{"days":10,"delta_early":21,"delta_no_zero":-39,"interval_early":[7,35],"interval_no_zero":[-66,-14],"matching_shifts":60,"total_shifts":60},"stock_reverse":{"days":10,"delta_early":13,"delta_no_zero":1,"interval_early":[-10,38],"interval_no_zero":[-19,22],"matching_shifts":60,"total_shifts":60}},"first":"2026-12-07","freezeSHA256":"e09ec9e53025e8118881875a0b08a457a4997de828f8799fd70485f88587ccb5","last":"2026-12-16","orderSensitivity":{"early":[28,41.5,54],"issued":[588,588.0,588],"no_zero":[411,436.0,462]},
 "reverse":{"days":10,"delta_early":10,"delta_no_zero":-23,"interval_early":[-6,25],"interval_no_zero":[-41,-9],"matching_shifts":60,"total_shifts":60},"selected":"calendar","stationCount":451,"totals":{"calendar":{"early":60,"issued":588,"no_zero":397,"short_or_uncertain":128,"unknown":3},"calendar_reverse":{"early":60,"issued":588,"no_zero":397,"short_or_uncertain":128,"unknown":3},"full":{"early":63,"issued":588,"no_zero":389,"short_or_uncertain":133,"unknown":3},"no_station":{"early":55,"issued":588,"no_zero":388,"short_or_uncertain":140,"unknown":5},"station":{"early":58,"issued":588,"no_zero":380,"short_or_uncertain":146,"unknown":4},"stock":{"early":37,"issued":588,"no_zero":419,"short_or_uncertain":129,"unknown":3},"stock_reverse":{"early":50,"issued":588,"no_zero":420,"short_or_uncertain":111,"unknown":7}},"validation":{"calendar":{"early":74,"issued":796,"no_zero":541,"short_or_uncertain":180,"unknown":1},"full":{"early":73,"issued":796,"no_zero":543,"short_or_uncertain":179,"unknown":1},"no_station":{"early":63,"issued":795,"no_zero":568,"short_or_uncertain":162,"unknown":2},"station":{"early":62,"issued":796,"no_zero":557,"short_or_uncertain":175,"unknown":2},"stock":{"early":58,"issued":795,"no_zero":613,"short_or_uncertain":123,"unknown":1}},"versusNoStation":{"days":10,"delta_early":5,"delta_no_zero":9,"interval_early":[-10,19],"interval_no_zero":[-10,31],"matching_shifts":60,"total_shifts":60}}};
 
 </script>
@@ -2720,16 +2720,28 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
   const number = (n, digits = 2) => n.toFixed(digits).replace('.', ',');
   const points = score => number(100 * score);
   const pad = n => String(n).padStart(2, '0');
-  const cases = [
-    {time: '09:40', ids: ['0de1f95f-8b1b-4e5e-9eff-73c63265b0ab', '2009671276352543716'],
-      outcome: 'К 10:00 на 34 Ave & 83 St закончились велосипеды. На 35 St & 30 Ave в это время их было два.'},
-    {time: '12:00', ids: ['00284700-9d22-42ce-8485-113fed9879c1', '41495491-5d89-4e14-aab9-c3db04aad399'],
-      outcome: 'В 12:25 опустела 28 Ave & 44 St. На выбранной моделью 43 St & Skillman Ave оставались два велосипеда.'},
-  ];
-  const defaults = {
-    queens: cases[0].ids,
-    manhattan: ['eb6c2359-4825-4bf4-8f2d-8b6dd2bf4212', '66dbefee-0aca-11e7-82f6-3863bb44ef7c'],
+  const examples = {
+    queens: {
+      district: 'Куинс', date: '9 декабря',
+      cases: [
+        {time: '09:40', ids: ['0de1f95f-8b1b-4e5e-9eff-73c63265b0ab', '2009671276352543716'],
+          outcome: 'К 10:00 на 34 Ave & 83 St закончились велосипеды. На 35 St & 30 Ave в это время их было два.'},
+        {time: '12:00', ids: ['00284700-9d22-42ce-8485-113fed9879c1', '41495491-5d89-4e14-aab9-c3db04aad399'],
+          outcome: 'В 12:25 опустела 28 Ave & 44 St. На выбранной моделью 43 St & Skillman Ave оставались два велосипеда.'},
+      ],
+    },
+    manhattan: {
+      district: 'Нижний Манхэттен', date: '16 декабря',
+      cases: [
+        {time: '10:25', ids: ['66db6aae-0aca-11e7-82f6-3863bb44ef7c', '66dc8f1f-0aca-11e7-82f6-3863bb44ef7c'],
+          outcome: 'В 10:45 на 1 Ave & E 18 St не осталось велосипедов. На E 2 St & Ave B их было два.'},
+        {time: '12:00', ids: ['2263851393248119436', '66dbecd0-0aca-11e7-82f6-3863bb44ef7c'],
+          outcome: 'В 12:20 опустела 6 Ave & W 9 St. На выбранной моделью E 9 St & Ave C оставался один велосипед.'},
+      ],
+    },
   };
+  const archive = () => examples[area.value];
+  let activeCase = 0;
   let batch = false, records = [], queue = [], limit = 20, filename = '', loadId = 0;
   let usingSample = false;
   let labels, sample;
@@ -2758,7 +2770,11 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
     link.href = URL.createObjectURL(new Blob([body], {type: 'text/csv;charset=utf-8'}));
   }
 
-  function selectArea(ids = defaults[area.value]) {
+  function selectArea() {
+    if (batch) activeCase = null;
+    const example = archive().cases[activeCase ?? 0];
+    if (activeCase !== null) time.value = example.time;
+    const {ids} = example;
     const stations = Object.entries(model().stations).sort((a, b) => a[1].name.localeCompare(b[1].name, 'en'));
     const counts = new Map();
     for (const [, s] of stations) counts.set(s.name, (counts.get(s.name) || 0) + 1);
@@ -2775,16 +2791,23 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
     download(get('queue-catalog'), csv.stringify([['Название', 'ID'], ...stations.map(([id, s]) => [s.name, id])]));
     get('queue-error').hidden = true;
     if (usingSample) records = csv.parseSnapshot(sample);
+    review();
     refresh();
   }
 
-  function useCase(example) {
-    area.value = 'queens';
+  function useCase(index) {
+    activeCase = index;
+    const example = archive().cases[index];
     day.value = '2';
     time.value = example.time;
+    [first.value, second.value] = example.ids;
     setMode(false);
-    selectArea(example.ids);
     get('priority').scrollIntoView();
+  }
+
+  function editSelection() {
+    activeCase = null;
+    refresh();
   }
 
   function setMode(useBatch) {
@@ -2911,17 +2934,17 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
       return;
     }
     const tie = eligible.length > 1 && eligible[0].score === eligible[1].score;
-    caption.textContent = tie ? 'Одинаковый балл' : 'Сначала проверьте';
+    caption.textContent = tie ? 'Одинаковый балл' : 'Первая по баллу';
     name.textContent = tie ? 'У лидеров равный приоритет' : labels.get(eligible[0].id);
-    const example = !batch && area.value === 'queens' && day.value === '2' && cases.find(c =>
+    const example = !batch && day.value === '2' && archive().cases.find(c =>
       c.time === time.value && c.ids.includes(first.value) && c.ids.includes(second.value));
     if (!batch) {
       if (example) {
-        why.textContent = 'Замер 9 декабря 2026 года в ' + time.value + '. Куинс, Нью-Йорк.';
+        why.textContent = 'Замер ' + archive().date + ' 2026 года в ' + time.value + '. ' + archive().district + ', Нью-Йорк.';
         get('actual-text').textContent = example.outcome;
         get('actual-outcome').hidden = false;
       } else if (tie) why.textContent = 'По истории нельзя выделить одну станцию. Уточните обстановку на месте.';
-      else why.textContent = 'За следующие 30 минут здесь выше шанс заранее заметить нехватку велосипедов.';
+      else why.textContent = 'В похожих условиях здесь чаще удавалось заметить нехватку велосипедов заранее.';
     }
     for (const row of eligible.slice(0, 2)) stationLine(row);
     const start = Math.floor(hour() / 4) * 4;
@@ -2958,31 +2981,39 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
   }
 
   function review() {
-    const base = summary.totals.stock, chosen = summary.totals[summary.selected];
-    const diff = summary.differences[summary.selected];
-    get('history-period').textContent = '7–16 декабря 2026 года · ' + summary.stationCount +
-      ' станция · ' + diff.total_shifts + ' смен в двух районах Нью-Йорка';
-    const result = element('strong', chosen.early + ' ранних предупреждений вместо ' + base.early + '. ');
-    get('history-readout').append(result, 'В обеих очередях по ' + base.issued +
-      ' заявок. С историей станций реже выбирали точки, где за полчаса велосипеды так и не закончились — ' +
-      chosen.no_zero + ' раз вместо ' + base.no_zero + '. Это результат проверки на архиве.');
+    const {district, date, cases} = archive();
+    const {results, comparison, reverse, testStations, choices} = summary.areas[area.value];
+    const {stock: base, calendar: chosen} = results;
+    const signed = n => n > 0 ? '+' + n : String(n).replace('-', '−');
+    const interval = comparison.interval_early.map(signed);
+    const period = district + ' · 7–16 декабря 2026 года';
+    get('history-period').textContent = period + ' · ' + testStations + ' станций · ' + comparison.total_shifts + ' смен';
+    get('history-table-title').textContent = period;
+    const result = element('strong', 'Ранних предупреждений — ' + chosen.early + ' вместо ' + base.early + '. ');
+    const reversed = reverse.results;
+    const conclusion = area.value === 'queens'
+      ? 'Если начинать с большего ID, результат — ' + reversed.calendar.early + ' против ' + reversed.stock.early +
+        '. Стоит проверить правило в пилоте с диспетчерами.'
+      : 'Если начинать с большего ID, обе очереди дают по ' + reversed.stock.early +
+        ' предупреждений. Оснований менять очередь пока нет.';
+    get('history-readout').replaceChildren(result, 'В каждой очереди по ' + base.issued + ' заявок. ' + conclusion);
+    const table = get('history-comparison');
+    table.replaceChildren();
     for (const [key, name] of [['early', 'Было время на реакцию'], ['short_or_uncertain', 'Ноль был, запас времени не подтверждён'],
       ['no_zero', 'Не видели нуля'], ['unknown', 'Недостаточно данных'], ['issued', 'Всего заявок']]) {
       const row = element('tr'), title = element('th', name);
       title.scope = 'row';
       row.append(title, element('td', base[key]), element('td', chosen[key]));
-      get('history-comparison').append(row);
+      table.append(row);
     }
-    get('history-robustness').textContent = 'Выбор первой станции при равном остатке влияет на итог. Если брать последнюю по ID, простое правило даёт ' +
-      summary.totals.stock_reverse.early + ' предупреждений вместо ' + base.early +
-      '. У модели остаётся ' + summary.totals.calendar_reverse.early + '. Десяти дней мало, чтобы обещать такой выигрыш в будущем.';
-    const queens = summary.areas.queens.results, manhattan = summary.areas.manhattan.results;
-    get('area-evidence').textContent = 'В Куинсе получилось ' + queens.calendar.early +
-      ' ранних предупреждения вместо ' + queens.stock.early + ', в Нижнем Манхэттене — ' +
-      manhattan.calendar.early + ' вместо ' + manhattan.stock.early +
-      '. Начать проверку с диспетчерами стоит в Куинсе. Выезды бригад и минуты простоя здесь не измерялись.';
+    get('history-robustness').textContent = 'Разница в числе ранних предупреждений за 10 дней составила ' +
+      signed(chosen.early - base.early) + '. При повторной выборке дней получили 95%-й интервал от ' +
+      interval[0] + ' до ' + interval[1] + '. Совпадений в выборе станции — ' +
+      choices.sameStationAtSameTime + ' из ' + base.issued + '. Только модель предупредила о ' + choices.earlyRankedOnly +
+      ' случаях дефицита, только простое правило — о ' + choices.earlyBaselineOnly + '.';
     const content = get('case-content');
-    content.append(element('p', 'Куинс, среда 9 декабря. В обоих примерах у каждой станции был один велосипед. Нажмите на время, чтобы проверить расчёт.'));
+    content.replaceChildren(element('p', district + ', среда ' + date +
+      '. В обоих примерах у каждой станции был один велосипед. Нажмите на время, чтобы проверить расчёт.'));
     const pair = element('div');
     pair.className = 'example-pair';
     cases.forEach((example, i) => {
@@ -2990,7 +3021,7 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
       const action = element('button', 'Показать замер в ' + example.time);
       action.type = 'button';
       action.className = 'link';
-      action.addEventListener('click', () => useCase(example));
+      action.addEventListener('click', () => useCase(i));
       box.append(element('h3', i ? 'Модель ошиблась' : 'Модель предупредила вовремя'), element('p', example.outcome), action);
       pair.append(box);
     });
@@ -3001,10 +3032,9 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
     new Option(id === 'queens' ? 'Куинс · ' + models[id].name : models[id].name, id)));
   day.replaceChildren(...days.map((name, i) => new Option(name, String(i))));
   day.value = '2';
-  time.value = cases[0].time;
-  area.addEventListener('change', () => selectArea());
-  for (const input of [day, first, second]) input.addEventListener('change', refresh);
-  time.addEventListener('input', refresh);
+  area.addEventListener('change', selectArea);
+  for (const input of [day, first, second]) input.addEventListener('change', editSelection);
+  time.addEventListener('input', editSelection);
   get('history-now').addEventListener('click', () => {
     const date = new Intl.DateTimeFormat('en-GB', {
       weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/New_York',
@@ -3012,9 +3042,9 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
     const part = key => date.find(p => p.type === key).value;
     day.value = String(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday')));
     time.value = part('hour') + ':' + part('minute');
-    refresh();
+    editSelection();
   });
-  get('restore-pair').addEventListener('click', () => useCase(cases[0]));
+  get('restore-pair').addEventListener('click', () => useCase(0));
   get('pair-mode').addEventListener('click', () => setMode(false));
   get('queue-mode').addEventListener('click', () => setMode(true));
   get('queue-choose').addEventListener('click', () => get('queue-input').click());
@@ -3030,7 +3060,6 @@ window.CITI_STATIONS = {"models":{"manhattan":{"clock":{"0":[59,1,10],"1":[32,0,
   });
   get('queue-more').addEventListener('click', () => { limit += 20; table(); });
   selectArea();
-  review();
   window.addEventListener('hashchange', showPage);
   showPage();
 })();

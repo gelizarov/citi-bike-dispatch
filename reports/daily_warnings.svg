@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="310" viewBox="0 0 900 310">
+<title>Разница ранних предупреждений по дням, 7–16 декабря 2026 года</title>
+<rect width="900" height="310" fill="#fafbf9"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#1e362c">
+<text x="24" y="34" font-size="18">Ранние предупреждения за день · история станции минус правило по ID</text>
+<text x="24" y="77" font-size="21" font-weight="bold">Нижний Манхэттен</text>
+<path d="M24 194h400" stroke="#99a9a0"/>
+<rect x="31" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="44" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="44" y="293" font-size="16" text-anchor="middle">7</text>
+<rect x="71" y="194" width="26" height="36.4" fill="#a04023"/>
+<text x="84" y="248.4" font-size="16" text-anchor="middle" fill="#a04023">−2</text>
+<text x="84" y="293" font-size="16" text-anchor="middle">8</text>
+<rect x="111" y="139.4" width="26" height="54.6" fill="#146346"/>
+<text x="124" y="132.4" font-size="16" text-anchor="middle" fill="#146346">+3</text>
+<text x="124" y="293" font-size="16" text-anchor="middle">9</text>
+<rect x="151" y="175.8" width="26" height="18.2" fill="#146346"/>
+<text x="164" y="168.8" font-size="16" text-anchor="middle" fill="#146346">+1</text>
+<text x="164" y="293" font-size="16" text-anchor="middle">10</text>
+<rect x="191" y="194" width="26" height="0" fill="#63736a"/>
+<text x="204" y="187" font-size="16" text-anchor="middle" fill="#63736a">0</text>
+<text x="204" y="293" font-size="16" text-anchor="middle">11</text>
+<rect x="231" y="194" width="26" height="0" fill="#63736a"/>
+<text x="244" y="187" font-size="16" text-anchor="middle" fill="#63736a">0</text>
+<text x="244" y="293" font-size="16" text-anchor="middle">12</text>
+<rect x="271" y="194" width="26" height="0" fill="#63736a"/>
+<text x="284" y="187" font-size="16" text-anchor="middle" fill="#63736a">0</text>
+<text x="284" y="293" font-size="16" text-anchor="middle">13</text>
+<rect x="311" y="194" width="26" height="0" fill="#63736a"/>
+<text x="324" y="187" font-size="16" text-anchor="middle" fill="#63736a">0</text>
+<text x="324" y="293" font-size="16" text-anchor="middle">14</text>
+<rect x="351" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="364" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="364" y="293" font-size="16" text-anchor="middle">15</text>
+<rect x="391" y="194" width="26" height="54.6" fill="#a04023"/>
+<text x="404" y="266.6" font-size="16" text-anchor="middle" fill="#a04023">−3</text>
+<text x="404" y="293" font-size="16" text-anchor="middle">16</text>
+<text x="474" y="77" font-size="21" font-weight="bold">Куинс</text>
+<path d="M474 194h400" stroke="#99a9a0"/>
+<rect x="481" y="194" width="26" height="36.4" fill="#a04023"/>
+<text x="494" y="248.4" font-size="16" text-anchor="middle" fill="#a04023">−2</text>
+<text x="494" y="293" font-size="16" text-anchor="middle">7</text>
+<rect x="521" y="139.4" width="26" height="54.6" fill="#146346"/>
+<text x="534" y="132.4" font-size="16" text-anchor="middle" fill="#146346">+3</text>
+<text x="534" y="293" font-size="16" text-anchor="middle">8</text>
+<rect x="561" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="574" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="574" y="293" font-size="16" text-anchor="middle">9</text>
+<rect x="601" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="614" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="614" y="293" font-size="16" text-anchor="middle">10</text>
+<rect x="641" y="103" width="26" height="91" fill="#146346"/>
+<text x="654" y="96" font-size="16" text-anchor="middle" fill="#146346">+5</text>
+<text x="654" y="293" font-size="16" text-anchor="middle">11</text>
+<rect x="681" y="121.2" width="26" height="72.8" fill="#146346"/>
+<text x="694" y="114.2" font-size="16" text-anchor="middle" fill="#146346">+4</text>
+<text x="694" y="293" font-size="16" text-anchor="middle">12</text>
+<rect x="721" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="734" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="734" y="293" font-size="16" text-anchor="middle">13</text>
+<rect x="761" y="157.6" width="26" height="36.4" fill="#146346"/>
+<text x="774" y="150.6" font-size="16" text-anchor="middle" fill="#146346">+2</text>
+<text x="774" y="293" font-size="16" text-anchor="middle">14</text>
+<rect x="801" y="139.4" width="26" height="54.6" fill="#146346"/>
+<text x="814" y="132.4" font-size="16" text-anchor="middle" fill="#146346">+3</text>
+<text x="814" y="293" font-size="16" text-anchor="middle">15</text>
+<rect x="841" y="194" width="26" height="18.2" fill="#a04023"/>
+<text x="854" y="230.2" font-size="16" text-anchor="middle" fill="#a04023">−1</text>
+<text x="854" y="293" font-size="16" text-anchor="middle">16</text>
+</g></svg>

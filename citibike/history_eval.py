@@ -4,10 +4,14 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime
 from math import inf, isfinite
+from statistics import median
 
 from .analytics import HORIZON_SECONDS, NYC
 from .comparison import FIELDS, interval, shift_counts
-from .dispatch import DEFAULT_BUDGET, SHIFT_HOURS, decision_at, observable_episodes, queue_calls
+from .dispatch import (
+    COOLDOWN_MIN, DEFAULT_BUDGET, SHIFT_HOURS, decision_at, observable_episodes, queue_calls,
+)
+from .tune_dispatch import confirmed
 
 
 Score = Callable[[dict, datetime], float]
@@ -36,7 +40,7 @@ def _rank(frame, score_fn, max_bikes, reverse):
     yield from ranked
 
 
-def replay(area: dict, score_fn: Score | None, *, max_bikes: int = 1, reverse: bool = False) -> list[dict]:
+def _issue(area, score_fn, max_bikes=1, reverse=False):
     """Run all shifts continuously. None always denotes the one-bike baseline."""
     if type(max_bikes) is not int or max_bikes < 1:
         raise ValueError("Максимальный остаток должен быть целым положительным числом.")
@@ -58,6 +62,48 @@ def replay(area: dict, score_fn: Score | None, *, max_bikes: int = 1, reverse: b
     calls = queue_calls(timeline(), DEFAULT_BUDGET, inf)
     if not shifts or len(shifts) != len({day for day, _ in shifts}) * len(HOURS):
         raise ValueError("В данных отсутствуют замеры за целую смену.")
+    return calls, shifts
+
+
+def compare_choices(area: dict, score_fn: Score) -> dict:
+    """Compare actual selections and distinct events after both queues have run."""
+    frames = {f["ts"]: f for f in area["frames"]}
+    events = {(e["id"], e["ts"]): e for e in area["episodes"]}
+
+    def trace(scoring):
+        calls, _ = _issue(area, scoring)
+        choices, selected, early, ready = [], {}, set(), {}
+        for call in calls:
+            ts = call.decision.timestamp
+            sid = call.candidate["id"]
+            # Each policy has its own cooldown history. Count only eligible stations
+            # at the instant a quota slot was actually used.
+            eligible = {c["id"] for c in frames[ts]["candidates"]
+                        if c["bikes"] == 1 and ready.get(c["id"], 0) <= ts}
+            if sid not in eligible:
+                raise ValueError("В очередь попала недоступная станция.")
+            choices.append(len(eligible))
+            selected[ts] = sid
+            ready[sid] = ts + COOLDOWN_MIN * 60
+            if confirmed(call.candidate, ts, events):
+                early.add(call.episode_key())
+        counts = {"single": choices.count(1), "median": median(choices) if choices else None}
+        return selected, early, counts
+
+    base, before, base_choices = trace(None)
+    ranked, after, ranked_choices = trace(score_fn)
+    common = base.keys() & ranked.keys()
+    return {
+        "baseline": base_choices, "ranked": ranked_choices,
+        "sameTime": len(common), "sameStationAtSameTime": sum(base[t] == ranked[t] for t in common),
+        "earlyBoth": len(before & after), "earlyBaselineOnly": len(before - after),
+        "earlyRankedOnly": len(after - before),
+    }
+
+
+def replay(area: dict, score_fn: Score | None, *, max_bikes: int = 1, reverse: bool = False) -> list[dict]:
+    """Count outcomes for each shift under the selected policy."""
+    calls, shifts = _issue(area, score_fn, max_bikes, reverse)
     # Only selected stations need their outcomes looked up. Off-shift outcomes
     # still belong to the shift that generated the original call.
     selected = [{"ts": call.decision.timestamp, "candidates": [call.candidate]} for call in calls]

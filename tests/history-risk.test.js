@@ -104,7 +104,7 @@ test('Rejects invalid clocks, modes, past observations and empty calibration set
   assert.throws(() => estimate({...model, totals: [0, 0, 0]}, '2', 4, 11, []), RangeError);
 });
 
-test('both live examples use the frozen historical counts and the published scores', () => {
+test('all four archived examples use the frozen historical counts and the published scores', () => {
   const {readFileSync} = require('node:fs');
   const read = file => readFileSync(path.join(__dirname, '..', file), 'utf8');
   const data = JSON.parse(read('dashboard/history-data.js').split(' = ', 2)[1].trim().slice(0, -1));
@@ -121,5 +121,15 @@ test('both live examples use the frozen historical counts and the published scor
   const noon = rank(queens, ['28 Ave & 44 St', '43 St & Skillman Ave'].map(name => ({name, now: 1})), 2, 12, variant);
   assert.deepEqual(noon.map(r => [r.name, (100 * r.score).toFixed(2)]),
     [['43 St & Skillman Ave', '13.69'], ['28 Ave & 44 St', '12.88']]);
-  assert.equal(resolve(data.models.manhattan, 'Clinton St & Grand St').status, 'ambiguous');
+  const manhattan = data.models.manhattan;
+  for (const [hour, ids, expected] of [
+    [10, ['66db6aae-0aca-11e7-82f6-3863bb44ef7c', '66dc8f1f-0aca-11e7-82f6-3863bb44ef7c'],
+      [['1 Ave & E 18 St', '19.21'], ['E 2 St & Ave B', '14.92']]],
+    [12, ['2263851393248119436', '66dbecd0-0aca-11e7-82f6-3863bb44ef7c'],
+      [['E 9 St & Ave C', '13.95'], ['6 Ave & W 9 St', '11.49']]],
+  ]) {
+    const ranked = rank(manhattan, ids.map(id => ({id, now: 1})), 2, hour, variant);
+    assert.deepEqual(ranked.map(r => [manhattan.stations[r.id].name, (100 * r.score).toFixed(2)]), expected);
+  }
+  assert.equal(resolve(manhattan, 'Clinton St & Grand St').status, 'ambiguous');
 });

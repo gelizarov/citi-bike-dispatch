@@ -12,9 +12,9 @@
   <script defer src="batch.js?v=2"></script>
   <script defer src="risk.js?v=3"></script>
   <script defer src="assessment.js?v=6"></script>
-  <script defer src="history-data.js?v=2"></script>
+  <script defer src="history-data.js?v=3"></script>
   <script defer src="history-risk.js?v=1"></script>
-  <script defer src="history-view.js?v=3"></script>
+  <script defer src="history-view.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#content">К содержанию</a>
@@ -107,20 +107,20 @@
         <p class="hint" id="history-period"></p>
         <p id="history-readout"></p>
         <details class="more" id="history-cases">
-          <summary>Что случилось на станциях из примера</summary>
+          <summary>Два примера из выбранного района</summary>
           <div id="case-content"></div>
         </details>
         <details class="more">
           <summary>Как сравнивали очереди и где есть сомнения</summary>
-          <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило брало первую по идентификатору, второе ставило выше станции с большим баллом. Для обеих действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
+          <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило выбирало станцию с меньшим ID, второе отдавало приоритет большему баллу. Для обеих очередей действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
           <table class="day-results">
-            <caption>Все смены и оба района за 7–16 декабря 2026 года</caption>
-            <thead><tr><th scope="col">Что произошло за полчаса</th><th scope="col">По остатку</th><th scope="col">С историей</th></tr></thead>
+            <caption id="history-table-title"></caption>
+            <thead><tr><th scope="col">Что произошло за полчаса</th><th scope="col">По ID</th><th scope="col">С историей</th></tr></thead>
             <tbody id="history-comparison"></tbody>
           </table>
           <p>Предупреждение засчитываем, если станция опустела за полчаса и спустя минимум 10 минут после сигнала там ещё был велосипед до первого нуля.</p>
           <p id="history-robustness"></p>
-          <p id="area-evidence"></p>
+          <p>Сравнение основано на десяти днях архивных замеров. Выезды бригад и минуты простоя здесь не измерялись.</p>
           <a href="../reports/station_history.md">Разбор результатов</a> · <a href="../reports/station_shifts.csv">Данные по сменам</a>
         </details>
       </section>

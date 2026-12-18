@@ -19,16 +19,28 @@
   const number = (n, digits = 2) => n.toFixed(digits).replace('.', ',');
   const points = score => number(100 * score);
   const pad = n => String(n).padStart(2, '0');
-  const cases = [
-    {time: '09:40', ids: ['0de1f95f-8b1b-4e5e-9eff-73c63265b0ab', '2009671276352543716'],
-      outcome: 'К 10:00 на 34 Ave & 83 St закончились велосипеды. На 35 St & 30 Ave в это время их было два.'},
-    {time: '12:00', ids: ['00284700-9d22-42ce-8485-113fed9879c1', '41495491-5d89-4e14-aab9-c3db04aad399'],
-      outcome: 'В 12:25 опустела 28 Ave & 44 St. На выбранной моделью 43 St & Skillman Ave оставались два велосипеда.'},
-  ];
-  const defaults = {
-    queens: cases[0].ids,
-    manhattan: ['eb6c2359-4825-4bf4-8f2d-8b6dd2bf4212', '66dbefee-0aca-11e7-82f6-3863bb44ef7c'],
+  const examples = {
+    queens: {
+      district: 'Куинс', date: '9 декабря',
+      cases: [
+        {time: '09:40', ids: ['0de1f95f-8b1b-4e5e-9eff-73c63265b0ab', '2009671276352543716'],
+          outcome: 'К 10:00 на 34 Ave & 83 St закончились велосипеды. На 35 St & 30 Ave в это время их было два.'},
+        {time: '12:00', ids: ['00284700-9d22-42ce-8485-113fed9879c1', '41495491-5d89-4e14-aab9-c3db04aad399'],
+          outcome: 'В 12:25 опустела 28 Ave & 44 St. На выбранной моделью 43 St & Skillman Ave оставались два велосипеда.'},
+      ],
+    },
+    manhattan: {
+      district: 'Нижний Манхэттен', date: '16 декабря',
+      cases: [
+        {time: '10:25', ids: ['66db6aae-0aca-11e7-82f6-3863bb44ef7c', '66dc8f1f-0aca-11e7-82f6-3863bb44ef7c'],
+          outcome: 'В 10:45 на 1 Ave & E 18 St не осталось велосипедов. На E 2 St & Ave B их было два.'},
+        {time: '12:00', ids: ['2263851393248119436', '66dbecd0-0aca-11e7-82f6-3863bb44ef7c'],
+          outcome: 'В 12:20 опустела 6 Ave & W 9 St. На выбранной моделью E 9 St & Ave C оставался один велосипед.'},
+      ],
+    },
   };
+  const archive = () => examples[area.value];
+  let activeCase = 0;
   let batch = false, records = [], queue = [], limit = 20, filename = '', loadId = 0;
   let usingSample = false;
   let labels, sample;
@@ -57,7 +69,11 @@
     link.href = URL.createObjectURL(new Blob([body], {type: 'text/csv;charset=utf-8'}));
   }
 
-  function selectArea(ids = defaults[area.value]) {
+  function selectArea() {
+    if (batch) activeCase = null;
+    const example = archive().cases[activeCase ?? 0];
+    if (activeCase !== null) time.value = example.time;
+    const {ids} = example;
     const stations = Object.entries(model().stations).sort((a, b) => a[1].name.localeCompare(b[1].name, 'en'));
     const counts = new Map();
     for (const [, s] of stations) counts.set(s.name, (counts.get(s.name) || 0) + 1);
@@ -74,16 +90,23 @@
     download(get('queue-catalog'), csv.stringify([['Название', 'ID'], ...stations.map(([id, s]) => [s.name, id])]));
     get('queue-error').hidden = true;
     if (usingSample) records = csv.parseSnapshot(sample);
+    review();
     refresh();
   }
 
-  function useCase(example) {
-    area.value = 'queens';
+  function useCase(index) {
+    activeCase = index;
+    const example = archive().cases[index];
     day.value = '2';
     time.value = example.time;
+    [first.value, second.value] = example.ids;
     setMode(false);
-    selectArea(example.ids);
     get('priority').scrollIntoView();
+  }
+
+  function editSelection() {
+    activeCase = null;
+    refresh();
   }
 
   function setMode(useBatch) {
@@ -210,17 +233,17 @@
       return;
     }
     const tie = eligible.length > 1 && eligible[0].score === eligible[1].score;
-    caption.textContent = tie ? 'Одинаковый балл' : 'Сначала проверьте';
+    caption.textContent = tie ? 'Одинаковый балл' : 'Первая по баллу';
     name.textContent = tie ? 'У лидеров равный приоритет' : labels.get(eligible[0].id);
-    const example = !batch && area.value === 'queens' && day.value === '2' && cases.find(c =>
+    const example = !batch && day.value === '2' && archive().cases.find(c =>
       c.time === time.value && c.ids.includes(first.value) && c.ids.includes(second.value));
     if (!batch) {
       if (example) {
-        why.textContent = 'Замер 9 декабря 2026 года в ' + time.value + '. Куинс, Нью-Йорк.';
+        why.textContent = 'Замер ' + archive().date + ' 2026 года в ' + time.value + '. ' + archive().district + ', Нью-Йорк.';
         get('actual-text').textContent = example.outcome;
         get('actual-outcome').hidden = false;
       } else if (tie) why.textContent = 'По истории нельзя выделить одну станцию. Уточните обстановку на месте.';
-      else why.textContent = 'За следующие 30 минут здесь выше шанс заранее заметить нехватку велосипедов.';
+      else why.textContent = 'В похожих условиях здесь чаще удавалось заметить нехватку велосипедов заранее.';
     }
     for (const row of eligible.slice(0, 2)) stationLine(row);
     const start = Math.floor(hour() / 4) * 4;
@@ -257,31 +280,39 @@
   }
 
   function review() {
-    const base = summary.totals.stock, chosen = summary.totals[summary.selected];
-    const diff = summary.differences[summary.selected];
-    get('history-period').textContent = '7–16 декабря 2026 года · ' + summary.stationCount +
-      ' станция · ' + diff.total_shifts + ' смен в двух районах Нью-Йорка';
-    const result = element('strong', chosen.early + ' ранних предупреждений вместо ' + base.early + '. ');
-    get('history-readout').append(result, 'В обеих очередях по ' + base.issued +
-      ' заявок. С историей станций реже выбирали точки, где за полчаса велосипеды так и не закончились — ' +
-      chosen.no_zero + ' раз вместо ' + base.no_zero + '. Это результат проверки на архиве.');
+    const {district, date, cases} = archive();
+    const {results, comparison, reverse, testStations, choices} = summary.areas[area.value];
+    const {stock: base, calendar: chosen} = results;
+    const signed = n => n > 0 ? '+' + n : String(n).replace('-', '−');
+    const interval = comparison.interval_early.map(signed);
+    const period = district + ' · 7–16 декабря 2026 года';
+    get('history-period').textContent = period + ' · ' + testStations + ' станций · ' + comparison.total_shifts + ' смен';
+    get('history-table-title').textContent = period;
+    const result = element('strong', 'Ранних предупреждений — ' + chosen.early + ' вместо ' + base.early + '. ');
+    const reversed = reverse.results;
+    const conclusion = area.value === 'queens'
+      ? 'Если начинать с большего ID, результат — ' + reversed.calendar.early + ' против ' + reversed.stock.early +
+        '. Стоит проверить правило в пилоте с диспетчерами.'
+      : 'Если начинать с большего ID, обе очереди дают по ' + reversed.stock.early +
+        ' предупреждений. Оснований менять очередь пока нет.';
+    get('history-readout').replaceChildren(result, 'В каждой очереди по ' + base.issued + ' заявок. ' + conclusion);
+    const table = get('history-comparison');
+    table.replaceChildren();
     for (const [key, name] of [['early', 'Было время на реакцию'], ['short_or_uncertain', 'Ноль был, запас времени не подтверждён'],
       ['no_zero', 'Не видели нуля'], ['unknown', 'Недостаточно данных'], ['issued', 'Всего заявок']]) {
       const row = element('tr'), title = element('th', name);
       title.scope = 'row';
       row.append(title, element('td', base[key]), element('td', chosen[key]));
-      get('history-comparison').append(row);
+      table.append(row);
     }
-    get('history-robustness').textContent = 'Выбор первой станции при равном остатке влияет на итог. Если брать последнюю по ID, простое правило даёт ' +
-      summary.totals.stock_reverse.early + ' предупреждений вместо ' + base.early +
-      '. У модели остаётся ' + summary.totals.calendar_reverse.early + '. Десяти дней мало, чтобы обещать такой выигрыш в будущем.';
-    const queens = summary.areas.queens.results, manhattan = summary.areas.manhattan.results;
-    get('area-evidence').textContent = 'В Куинсе получилось ' + queens.calendar.early +
-      ' ранних предупреждения вместо ' + queens.stock.early + ', в Нижнем Манхэттене — ' +
-      manhattan.calendar.early + ' вместо ' + manhattan.stock.early +
-      '. Начать проверку с диспетчерами стоит в Куинсе. Выезды бригад и минуты простоя здесь не измерялись.';
+    get('history-robustness').textContent = 'Разница в числе ранних предупреждений за 10 дней составила ' +
+      signed(chosen.early - base.early) + '. При повторной выборке дней получили 95%-й интервал от ' +
+      interval[0] + ' до ' + interval[1] + '. Совпадений в выборе станции — ' +
+      choices.sameStationAtSameTime + ' из ' + base.issued + '. Только модель предупредила о ' + choices.earlyRankedOnly +
+      ' случаях дефицита, только простое правило — о ' + choices.earlyBaselineOnly + '.';
     const content = get('case-content');
-    content.append(element('p', 'Куинс, среда 9 декабря. В обоих примерах у каждой станции был один велосипед. Нажмите на время, чтобы проверить расчёт.'));
+    content.replaceChildren(element('p', district + ', среда ' + date +
+      '. В обоих примерах у каждой станции был один велосипед. Нажмите на время, чтобы проверить расчёт.'));
     const pair = element('div');
     pair.className = 'example-pair';
     cases.forEach((example, i) => {
@@ -289,7 +320,7 @@
       const action = element('button', 'Показать замер в ' + example.time);
       action.type = 'button';
       action.className = 'link';
-      action.addEventListener('click', () => useCase(example));
+      action.addEventListener('click', () => useCase(i));
       box.append(element('h3', i ? 'Модель ошиблась' : 'Модель предупредила вовремя'), element('p', example.outcome), action);
       pair.append(box);
     });
@@ -300,10 +331,9 @@
     new Option(id === 'queens' ? 'Куинс · ' + models[id].name : models[id].name, id)));
   day.replaceChildren(...days.map((name, i) => new Option(name, String(i))));
   day.value = '2';
-  time.value = cases[0].time;
-  area.addEventListener('change', () => selectArea());
-  for (const input of [day, first, second]) input.addEventListener('change', refresh);
-  time.addEventListener('input', refresh);
+  area.addEventListener('change', selectArea);
+  for (const input of [day, first, second]) input.addEventListener('change', editSelection);
+  time.addEventListener('input', editSelection);
   get('history-now').addEventListener('click', () => {
     const date = new Intl.DateTimeFormat('en-GB', {
       weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/New_York',
@@ -311,9 +341,9 @@
     const part = key => date.find(p => p.type === key).value;
     day.value = String(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday')));
     time.value = part('hour') + ':' + part('minute');
-    refresh();
+    editSelection();
   });
-  get('restore-pair').addEventListener('click', () => useCase(cases[0]));
+  get('restore-pair').addEventListener('click', () => useCase(0));
   get('pair-mode').addEventListener('click', () => setMode(false));
   get('queue-mode').addEventListener('click', () => setMode(true));
   get('queue-choose').addEventListener('click', () => get('queue-input').click());
@@ -329,7 +359,6 @@
   });
   get('queue-more').addEventListener('click', () => { limit += 20; table(); });
   selectArea();
-  review();
   window.addEventListener('hashchange', showPage);
   showPage();
 })();

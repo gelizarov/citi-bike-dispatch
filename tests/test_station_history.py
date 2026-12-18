@@ -150,6 +150,21 @@ class StationReportTests(unittest.TestCase):
                 self.assertEqual([sum(vals) for vals in zip(*groups)], model["totals"])
         self.assertEqual(sum(a["eligibleEpisodes"] for a in payload["summary"]["areas"].values()), 2043)
 
+    def test_regional_results_reconcile_with_full_replay(self):
+        summary = json.loads((ROOT / "reports" / "station_results.json").read_text(encoding="utf-8"))
+        expected = {"manhattan": (23, 26, [-8, 13], 0, 135, 2), "queens": (14, 34, [7, 32], 10, 0, 20)}
+        for area_id, (base, ranked, interval, reverse, singles, mid) in expected.items():
+            facts = summary["areas"][area_id]
+            choices = facts["choices"]
+            self.assertEqual(choices["baseline"], {"single": singles, "median": mid})
+            self.assertEqual(choices["earlyBoth"] + choices["earlyRankedOnly"], ranked)
+            self.assertEqual(choices["earlyBoth"] + choices["earlyBaselineOnly"], base)
+            self.assertEqual(choices["sameTime"], facts["results"]["stock"]["issued"])
+            self.assertEqual(facts["comparison"]["interval_early"], interval)
+            self.assertEqual(facts["reverse"]["comparison"]["delta_early"], reverse)
+            self.assertEqual(sum(facts["dayDifferences"].values()), ranked - base)
+            self.assertEqual(sum(h["calendar"] for h in facts["shifts"].values()), ranked)
+
     def test_report_reproduces_from_shift_rows(self):
         reports = ROOT / "reports"
         summary = json.loads((reports / "station_results.json").read_text(encoding="utf-8"))
