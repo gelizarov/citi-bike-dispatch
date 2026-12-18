@@ -81,43 +81,6 @@ CROSS JOIN run_settings AS cfg;
 CREATE UNIQUE INDEX station_mart_time_key ON station_mart (observed_at, station_id);
 CREATE INDEX station_mart_station_key ON station_mart (station_id, observed_at);
 
--- Candidate lists use current or lagged values only.
--- Unknown neighbors receive the same capped penalty as observed alternatives,
--- so missing observations cannot silently raise a station's priority.
-CREATE TEMP TABLE selected_alerts AS
-WITH scores AS (
-    SELECT
-        m.*,
-        MAX(0, m.bikes - 2 * m.drop_per_15) +
-            1.25 * MIN(3, m.alternatives + m.unknown_neighbors) AS priority_score
-    FROM station_mart AS m
-    JOIN decision_times AS d USING (observed_at)
-    WHERE m.bikes > 0
-),
-ranked AS (
-    SELECT
-        *,
-        ROW_NUMBER() OVER (
-            PARTITION BY observed_at ORDER BY bikes, station_id
-        ) AS baseline_rank,
-        ROW_NUMBER() OVER (
-            PARTITION BY observed_at
-            ORDER BY priority_score, bikes, drop_per_15 DESC, station_id
-        ) AS priority_rank
-    FROM scores
-)
-SELECT observed_at, station_id, bikes, drop_per_15, alternatives, unknown_neighbors,
-       CAST(bikes AS REAL) AS score, baseline_rank AS rank, 'baseline' AS rule
-FROM ranked
-WHERE baseline_rank <= (SELECT budget FROM run_settings)
-UNION ALL
-SELECT observed_at, station_id, bikes, drop_per_15, alternatives, unknown_neighbors,
-       priority_score AS score, priority_rank AS rank, 'priority' AS rule
-FROM ranked
-WHERE priority_rank <= (SELECT budget FROM run_settings);
-
-CREATE UNIQUE INDEX selected_alerts_key ON selected_alerts (rule, station_id, observed_at);
-
 -- Only alertable starts enter recall: a valid positive stock was visible in at
 -- least one replay decision in the preceding horizon. Multi-snapshot zero runs
 -- are counted once. An empty station that never showed a recent valid positive
@@ -175,14 +138,3 @@ FROM station_mart AS m
 JOIN decision_times AS d USING (observed_at)
 CROSS JOIN run_settings AS cfg
 WHERE m.bikes > 0;
-
-CREATE TEMP TABLE verified_alerts AS
-SELECT
-    a.*,
-    CASE
-        WHEN o.event_ts IS NOT NULL THEN 1
-        WHEN o.outcome_unknown THEN NULL
-        ELSE 0
-    END AS hit
-FROM selected_alerts AS a
-JOIN candidate_outcomes AS o USING (observed_at, station_id);

@@ -20,6 +20,8 @@ class StandaloneTests(unittest.TestCase):
         paths = re.findall(r'<script[^>]+src="([^"?]+)', source)
         self.assertIn("november.js", paths)
         self.assertIn("assessment.js", paths)
+        self.assertIn("history-data.js", paths)
+        self.assertIn("history-view.js", paths)
         scripts = re.findall(r"<script>\n(.*?)\n</script>", self.page, re.S)
         self.assertEqual(scripts, [(DASHBOARD / name).read_text(encoding="utf-8") for name in paths])
         self.assertGreater(self.page.index("<script>"), self.page.index("</main>"))
@@ -37,9 +39,12 @@ class StandaloneTests(unittest.TestCase):
     def test_only_optional_materials_link_out_to_github(self):
         self.assertIn(f'href="{ARCHIVE}"', self.page)
         self.assertIn(f'href="{REPOSITORY}/blob/main/README.md"', self.page)
-        self.assertIn(f'href="{REPOSITORY}/blob/main/reports/tuning.md"', self.page)
+        self.assertIn(f'href="{REPOSITORY}/blob/main/reports/archive/tuning.md"', self.page)
         for href in re.findall(r'href="([^"]+)"', self.page):
             self.assertTrue(href.startswith(("#", "data:", REPOSITORY)), href)
+            if href.startswith(f"{REPOSITORY}/blob/main/"):
+                path = href.removeprefix(f"{REPOSITORY}/blob/main/").split("#")[0]
+                self.assertTrue((DASHBOARD.parent / path).is_file(), path)
 
 
 if __name__ == "__main__":

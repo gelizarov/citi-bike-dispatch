@@ -102,7 +102,7 @@ def report_text(data):
     empty = sum(row['false'] for row in primary)
     lead = meta['min_lead_min']
     lines = [
-        '# Citi Bike. Когда отправлять бригаду',
+        '# Сравнение правил по остатку, динамике и соседним станциям',
         '',
         f'**Правило по текущему остатку предупредило о {timely} эпизодах.** '
         f'На проверке {local_period(evaluation["meta"]["holdout_days"])} сравнили три правила '
@@ -161,16 +161,8 @@ def report_text(data):
         '- История показывает момент сигнала и последующие остатки. В пилоте понадобится журнал бригад, '
         'чтобы оценить время прибытия и сколько дефицитов удалось предотвратить.',
         '',
-        '## Для резюме',
-        '',
-        'На данных Citi Bike собрал SQL-витрину остатков и симулятор очереди пополнения станций. '
-        'Сравнил три правила при лимитах на выезды и паузе на повторные заявки.' + (
-            f' Проверил их на {len(external["meta"]["holdout_days"])} новых днях в двух районах '
-            'и измерил охват, запас времени и число заявок без дефицита.' if external else ''
-        ),
-        '',
         '[Проверка порогов нагрузки](tuning.md) · [Методика](methodology.md) · [Все сценарии в CSV](scenarios.csv) · '
-        '[Результаты по дням](daily.csv) · [Дашборд](../dashboard/index.html)', '',
+        '[Результаты по дням](daily.csv) · [Карта за март](../../dashboard/archive.html)', '',
     ])
     return '\n'.join(lines)
 
@@ -199,7 +191,7 @@ def save_csv(path, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--metrics', type=Path, default=ROOT / 'build' / 'dispatch-metrics.json')
-    parser.add_argument('--output', type=Path, default=ROOT / 'reports')
+    parser.add_argument('--output', type=Path, default=ROOT / 'reports' / 'archive')
     args = parser.parse_args()
     data = json.loads(args.metrics.read_text(encoding='utf-8'))
     validate(data)

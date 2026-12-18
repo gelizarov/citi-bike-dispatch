@@ -1,10 +1,9 @@
-"""Replay two Citi Bike dispatch rules against archived station observations."""
+"""Prepare the SQLite station mart used by the replays and export observations to CSV."""
 
 from __future__ import annotations
 
 import argparse
 import csv
-import json
 import math
 import sqlite3
 import tempfile
@@ -13,7 +12,6 @@ from bisect import bisect_left
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from statistics import median
 from zoneinfo import ZoneInfo
 
 
@@ -25,8 +23,19 @@ HORIZON_SECONDS = 30 * 60
 MAX_GAP_SECONDS = 25 * 60
 STALE_SECONDS = 45 * 60
 CLOCK_SKEW_SECONDS = 2 * 60
-BUDGET = 5
-RULES = ("baseline", "priority")
+
+
+def open_database(path: Path) -> sqlite3.Connection:
+    """Keep the archive read-only and the temporary analysis tables in memory."""
+    connection = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA temp_store = MEMORY")
+    return connection
+
+
+def snapshot_times(db: sqlite3.Connection) -> list[int]:
+    rows = db.execute("SELECT DISTINCT observed_at FROM snapshots ORDER BY observed_at")
+    return [row["observed_at"] for row in rows]
 
 
 def utc_iso(timestamp: int) -> str:
@@ -161,7 +170,7 @@ def prepare_mart(
         );
         CREATE TEMP TABLE run_settings (
             horizon_seconds INTEGER, max_gap_seconds INTEGER, stale_seconds INTEGER,
-            clock_skew_seconds INTEGER, budget INTEGER
+            clock_skew_seconds INTEGER
         );
         """
     )
@@ -171,116 +180,14 @@ def prepare_mart(
     db.executemany("INSERT INTO context_stations VALUES (?)", ((station_id,) for station_id in context))
     db.executemany("INSERT INTO neighbors VALUES (?, ?)", neighbors)
     db.execute(
-        "INSERT INTO run_settings VALUES (?, ?, ?, ?, ?)",
-        (HORIZON_SECONDS, MAX_GAP_SECONDS, STALE_SECONDS, CLOCK_SKEW_SECONDS, BUDGET),
+        "INSERT INTO run_settings VALUES (?, ?, ?, ?)",
+        (HORIZON_SECONDS, MAX_GAP_SECONDS, STALE_SECONDS, CLOCK_SKEW_SECONDS),
     )
     db.executescript((ROOT / "sql" / "station_mart.sql").read_text(encoding="utf-8"))
     return [
         {"id": s["station_id"], "name": s["name"], "lat": s["lat"], "lon": s["lon"]}
         for s in focus
     ], holdout, decisions
-
-
-def outcome_statistics(
-    db: sqlite3.Connection, frames: list[dict], selected: list[date]
-) -> tuple[dict, list, dict]:
-    outcomes = db.execute(
-        """
-        SELECT e.observed_at, e.isolated, e.isolation_unknown,
-            MIN(a.observed_at) FILTER (WHERE a.rule = 'baseline') AS baseline,
-            MIN(a.observed_at) FILTER (WHERE a.rule = 'priority') AS priority
-        FROM depletion_episodes AS e
-        LEFT JOIN selected_alerts AS a
-            ON a.station_id = e.station_id AND a.observed_at < e.observed_at
-            AND a.observed_at >= e.observed_at - ?
-        GROUP BY e.station_id, e.observed_at, e.isolated, e.isolation_unknown
-        ORDER BY e.observed_at, e.station_id
-        """,
-        (HORIZON_SECONDS,),
-    ).fetchall()
-    daily = {
-        day: {
-            "date": day.isoformat(),
-            "episodes": 0,
-            "baseline_caught": 0,
-            "priority_caught": 0,
-        }
-        for day in selected
-    }
-
-    overlap_keys = {
-        (True, True): "both",
-        (True, False): "baseline_only",
-        (False, True): "priority_only",
-        (False, False): "neither",
-    }
-    overlap = dict.fromkeys(overlap_keys.values(), 0)
-    overlap["isolation_unknown"] = 0
-    for episode in outcomes:
-        outcome_pair = (episode["baseline"] is not None, episode["priority"] is not None)
-        overlap[overlap_keys[outcome_pair]] += 1
-        overlap["isolation_unknown"] += episode["isolation_unknown"]
-        row = daily[local_date(episode["observed_at"])]
-        row["episodes"] += 1
-        for rule in RULES:
-            row[f"{rule}_caught"] += int(episode[rule] is not None)
-
-    metrics = {}
-    isolated_total = sum(episode["isolated"] for episode in outcomes)
-    for rule in RULES:
-        alerts = [alert["hit"] for frame in frames for alert in frame[rule]]
-        checked_alerts = sum(hit is not None for hit in alerts)
-        lead = [
-            (episode["observed_at"] - episode[rule]) / 60
-            for episode in outcomes
-            if episode[rule] is not None
-        ]
-        metrics[rule] = {
-            "episodes_total": len(outcomes),
-            "episodes_caught": len(lead),
-            "recall": len(lead) / len(outcomes) if outcomes else None,
-            "median_lead_min": round(median(lead), 1) if lead else None,
-            "alerts": len(alerts),
-            "unverified_alerts": len(alerts) - checked_alerts,
-            "alert_precision": sum(hit is True for hit in alerts) / checked_alerts if checked_alerts else None,
-            "isolated_total": isolated_total,
-            "isolated_caught": sum(
-                episode["isolated"] for episode in outcomes if episode[rule] is not None
-            ),
-        }
-    return metrics, list(daily.values()), overlap
-
-
-def dashboard_frames(db: sqlite3.Connection, decisions: list[tuple[int, int]]) -> list[dict]:
-    frames = {
-        timestamp: {"ts": utc_iso(timestamp), "baseline": [], "priority": [], "availability": []}
-        for timestamp, _ in decisions
-    }
-    for row in db.execute(
-        "SELECT * FROM verified_alerts ORDER BY observed_at, rule, rank"
-    ):
-        frames[row["observed_at"]][row["rule"]].append(
-            {
-                "id": row["station_id"],
-                "bikes": row["bikes"],
-                "drop": row["drop_per_15"],
-                "alternatives": row["alternatives"],
-                "unknown_neighbors": row["unknown_neighbors"],
-                "score": round(row["score"], 2),
-                "hit": None if row["hit"] is None else bool(row["hit"]),
-            }
-        )
-    for row in db.execute(
-        """
-        SELECT m.observed_at, m.station_id, m.bikes
-        FROM station_mart AS m
-        JOIN decision_times USING (observed_at)
-        WHERE m.bikes IS NOT NULL
-        ORDER BY m.observed_at, m.station_id
-        """
-    ):
-        frames[row["observed_at"]]["availability"].append([row["station_id"], row["bikes"]])
-    return list(frames.values())
 
 
 def write_text(path: Path, content: str) -> None:
@@ -315,65 +222,23 @@ def export_mart(db: sqlite3.Connection, path: Path) -> None:
         writer.writerows(rows)
 
 
-def run(args: argparse.Namespace) -> None:
-    with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA temp_store = MEMORY")
-        observed_times = [
-            row["observed_at"]
-            for row in db.execute("SELECT DISTINCT observed_at FROM snapshots ORDER BY observed_at")
-        ]
-        selected = holdout_dates(observed_times, args.holdout_days)
-        stations, holdout, decisions = prepare_mart(db, observed_times, selected)
-        frames = dashboard_frames(db, decisions)
-        metrics, daily, overlap = outcome_statistics(db, frames, selected)
-        if args.mart_csv:
-            export_mart(db, args.mart_csv)
-
-    meta = {
-        "study_area": "Нижний Манхэттен и соседние набережные",
-        "timezone": NYC.key,
-        "holdout_start": utc_iso(holdout[0]),
-        "holdout_end": utc_iso(holdout[-1]),
-        "holdout_days": [day.isoformat() for day in selected],
-        "source_start": utc_iso(observed_times[0]),
-        "source_end": utc_iso(observed_times[-1]),
-        "radius_m": RADIUS_METERS,
-        "horizon_min": HORIZON_SECONDS // 60,
-        "stale_min": STALE_SECONDS // 60,
-        "max_gap_min": MAX_GAP_SECONDS // 60,
-        "budget": BUDGET,
-        "station_count": len(stations),
-        "status_coverage": sum(len(frame["availability"]) for frame in frames)
-        / (len(frames) * len(stations)),
-        "snapshot_count": len(holdout),
-        "decision_count": len(decisions),
-        "source_snapshots": len(observed_times),
-        "bbox": list(BBOX),
-    }
-    summary = {"meta": meta, "metrics": metrics, "daily": daily, "overlap": overlap}
-    payload = {**summary, "stations": stations, "frames": frames}
-    summary_json = json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False)
-    dashboard_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    write_text(args.output, f"window.CITI_BIKE_DATA = {dashboard_json};\n")
-    write_text(args.metrics, f"{summary_json}\n")
-    print(summary_json)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=ROOT / "build" / "citibike.sqlite")
-    parser.add_argument("--output", type=Path, default=ROOT / "build" / "overview.js")
-    parser.add_argument("--metrics", type=Path, default=ROOT / "build" / "metrics.json")
     parser.add_argument("--holdout-days", type=int, default=4, help="Maximum consecutive complete local days.")
-    parser.add_argument("--mart-csv", type=Path, help="Optional export of the station-and-snapshot SQL mart.")
+    parser.add_argument("--mart-csv", type=Path, required=True, help="Destination for the station mart.")
     args = parser.parse_args()
     if args.holdout_days < 1:
         parser.error("--holdout-days must be positive")
+    if args.mart_csv.resolve() == args.db.resolve():
+        parser.error("Choose a CSV destination other than the source database.")
     try:
-        run(args)
+        with closing(open_database(args.db)) as db:
+            times = snapshot_times(db)
+            prepare_mart(db, times, holdout_dates(times, args.holdout_days))
+            export_mart(db, args.mart_csv)
     except (sqlite3.Error, OSError, ValueError) as error:
-        parser.exit(1, f"Analysis failed: {error}\n")
+        parser.exit(1, f"Export failed: {error}\n")
 
 
 if __name__ == "__main__":

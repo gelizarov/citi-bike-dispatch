@@ -99,10 +99,6 @@ def model_from_risk(risk: dict) -> tuple[float, dict]:
     return prior, probabilities
 
 
-def fit_bucket(frames: list[dict], events: dict, tz: ZoneInfo) -> tuple[float, dict]:
-    return model_from_risk(fit_risk(frames, events, tz))
-
-
 def risk_thresholds(model: tuple[float, dict]) -> set[float]:
     prior, probabilities = model
     return {1 - rate for rate in (*probabilities.values(), prior)}

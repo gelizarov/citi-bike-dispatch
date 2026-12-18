@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from citibike.dispatch import Call, decision_at, queue_calls
 from citibike.tune_dispatch import (
-    OCTOBER_START, best_policies, confirmed, evaluation_data, expected_days, fit_bucket,
+    OCTOBER_START, best_policies, confirmed, evaluation_data, expected_days,
     fit_october, fit_risk, model_from_risk, rank_policy, run_november,
 )
 from citibike.tuning_report import dashboard_risk, dashboard_text
@@ -40,7 +40,7 @@ class TuneDispatchTests(unittest.TestCase):
             {"bikes": 1, "falling": True, "hour": 8, "n": 1, "k": 0},
             {"bikes": 4, "falling": False, "hour": 0, "n": 2, "k": 0},
         ]})
-        model = fit_bucket(frames, events, TZ)
+        model = model_from_risk(risk)
         self.assertEqual(model, model_from_risk(json.loads(json.dumps(risk))))
         self.assertAlmostEqual(model[1][(1, True, 0)], (1 + 120 * 0.2) / (2 + 120))
 

@@ -158,7 +158,7 @@ def check_rows(rows, days):
         raise ValueError('Пропущены строки, включая возможные смены без заявок.')
 
 
-CSV_PATH = ROOT / 'reports' / 'shift_comparison.csv'
+CSV_PATH = ROOT / 'reports' / 'archive' / 'shift_comparison.csv'
 
 
 def load_csv():

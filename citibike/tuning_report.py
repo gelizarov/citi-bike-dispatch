@@ -112,7 +112,7 @@ def report_text(tuning, diagnostics):
     increases = classes['ends_above_one'] + classes['temporary_increase']
     other = total - classes['flat_one'] - increases
     lines = [
-        '# Citi Bike. Порог для выезда',
+        '# Порог риска по району · ноябрь 2026',
         '',
         takeaway(tuning),
         '',
@@ -237,7 +237,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--metrics', type=Path, default=ROOT / 'build' / 'tuning-metrics.json')
     parser.add_argument('--diagnostics', type=Path, default=ROOT / 'build' / 'tuning-diagnostics.json')
-    parser.add_argument('--output', type=Path, default=ROOT / 'reports' / 'tuning.md')
+    parser.add_argument('--output', type=Path, default=ROOT / 'reports' / 'archive' / 'tuning.md')
     parser.add_argument('--dashboard', type=Path, default=ROOT / 'dashboard' / 'november.js')
     args = parser.parse_args()
     tuning = json.loads(args.metrics.read_text(encoding='utf-8'))

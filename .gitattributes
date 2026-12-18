@@ -1,0 +1,6 @@
+# The build outputs stay downloadable while GitHub shows source changes first.
+/dist/citi-bike.html linguist-generated=true
+/dashboard/operations.js linguist-generated=true
+/dashboard/history-data.js linguist-generated=true
+/dashboard/november.js linguist-generated=true
+/dashboard/geography.js linguist-generated=true

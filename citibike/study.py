@@ -19,7 +19,9 @@ from .analytics import (
     STALE_SECONDS,
     complete_dates,
     local_date,
+    open_database,
     prepare_mart,
+    snapshot_times,
     utc_iso,
 )
 
@@ -29,13 +31,6 @@ AREAS = (
     ("queens", "Джексон-Хайтс и Элмхёрст", (40.730, -73.921, 40.780, -73.868)),
 )
 FrameEnricher = Callable[[sqlite3.Connection, dict[int, dict]], None]
-
-
-def open_database(path: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA temp_store = MEMORY")
-    return connection
 
 
 def partition_history(
@@ -151,10 +146,7 @@ def load_period(
     db_path: Path, *, external: bool, enrich: FrameEnricher | None = None, max_bikes: int | None = None,
 ) -> tuple[dict, list[dict]]:
     with closing(open_database(db_path)) as db:
-        observed_times = [
-            row["observed_at"]
-            for row in db.execute("SELECT DISTINCT observed_at FROM snapshots ORDER BY observed_at")
-        ]
+        observed_times = snapshot_times(db)
     dates = complete_dates(observed_times)
     if not dates or (not external and len(dates) < 2):
         if external:
