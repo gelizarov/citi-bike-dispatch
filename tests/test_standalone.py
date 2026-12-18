@@ -22,6 +22,9 @@ class StandaloneTests(unittest.TestCase):
         self.assertIn("assessment.js", paths)
         self.assertIn("history-data.js", paths)
         self.assertIn("history-view.js", paths)
+        for dependency in ["demand-data.js", "demand.js", "dispatch-sample.js", "dispatch-feed.js", "dispatch-distance.js",
+                           "dispatch-shift.js", "dispatch-input.js", "history-risk.js", "history-view.js"]:
+            self.assertLess(paths.index(dependency), paths.index("dispatch-view.js"))
         scripts = re.findall(r"<script>\n(.*?)\n</script>", self.page, re.S)
         self.assertEqual(scripts, [(DASHBOARD / name).read_text(encoding="utf-8") for name in paths])
         self.assertGreater(self.page.index("<script>"), self.page.index("</main>"))

@@ -3,115 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Сравните станции Citi Bike по истории дефицитов или загрузите свой список. Проверьте результаты на декабрьском архиве.">
-  <title>Приоритет станций · Citi Bike</title>
+  <meta name="description" content="Пустые станции и станции с последним велосипедом. Выберите район и ведите очередь на пополнение по открытым данным Citi Bike.">
+  <title>Смена диспетчера · Citi Bike</title>
   <link rel="stylesheet" href="styles.css?v=6">
   <link rel="stylesheet" href="assessment.css?v=6">
-  <link rel="stylesheet" href="history.css?v=2">
+  <link rel="stylesheet" href="history.css?v=6">
+  <link rel="stylesheet" href="dispatch.css?v=6">
   <script defer src="november.js?v=3"></script>
   <script defer src="batch.js?v=2"></script>
   <script defer src="risk.js?v=3"></script>
   <script defer src="assessment.js?v=6"></script>
   <script defer src="history-data.js?v=3"></script>
   <script defer src="history-risk.js?v=1"></script>
-  <script defer src="history-view.js?v=4"></script>
+  <script defer src="history-view.js?v=9"></script>
+  <script defer src="dispatch-sample.js?v=3"></script>
+  <script defer src="dispatch-feed.js?v=2"></script>
+  <script defer src="dispatch-distance.js?v=2"></script>
+  <script defer src="dispatch-shift.js?v=3"></script>
+  <script defer src="dispatch-input.js?v=2"></script>
+  <script defer src="demand-data.js?v=1"></script>
+  <script defer src="demand.js?v=1"></script>
+  <script defer src="dispatch-view.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#content">К содержанию</a>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="#priority">Citi Bike</a>
+      <a class="brand" href="#dispatch">Citi Bike</a>
       <nav aria-label="Разделы">
-        <a href="#priority" id="nav-priority" aria-current="page">Приоритет станций</a>
-        <a href="#overview" id="nav-overview">Оценка по району</a>
-        <a href="archive.html">Архив на карте</a>
+        <a href="#dispatch" id="nav-dispatch" aria-current="page">Смена</a>
+        <a href="#results" id="nav-results">Результаты</a>
       </nav>
     </div>
   </header>
   <main id="content">
+    <div id="dispatch" hidden>
+      <div class="shift-heading">
+        <h1 id="shift-title">Пополнение станций</h1>
+        <button type="button" class="task-button" id="active-switch" aria-pressed="false">В работе · 0</button>
+      </div>
+      <div class="shift-controls">
+        <label>Источник
+          <select id="shift-mode">
+            <option value="live">Сейчас · Citi Bike</option>
+            <option value="practice">Учебный пример</option>
+            <option value="manual">Ввести вручную</option>
+            <option value="csv">Загрузить CSV</option>
+          </select>
+        </label>
+        <label>Район Нью-Йорка
+          <select id="shift-zone">
+            <option value="queens">Куинс</option>
+            <option value="manhattan">Нижний Манхэттен</option>
+          </select>
+        </label>
+      </div>
+      <div id="own-data" hidden>
+        <div class="input-time">
+          <label>День недели<select id="history-day"></select></label>
+          <div class="observation">
+            <div><label for="history-hour">Время в Нью-Йорке</label><button type="button" class="link" id="history-now">Сейчас</button></div>
+            <input id="history-hour" type="time" step="60" required value="09:40">
+          </div>
+        </div>
+        <div id="pair-fields" class="input-stations">
+          <label>Станция А<select id="station-a"></select></label>
+          <label>Велосипеды<input aria-label="Велосипеды на станции А" id="bikes-a" type="number" min="0" step="1" value="1" required></label>
+          <label>Станция Б<select id="station-b"></select></label>
+          <label>Велосипеды<input aria-label="Велосипеды на станции Б" id="bikes-b" type="number" min="0" step="1" value="1" required></label>
+        </div>
+        <button class="link" id="pair-demo" type="button" hidden>Подставить пример «2 или 0»</button>
+        <div id="queue-fields" hidden>
+          <div class="upload-row">
+            <input id="queue-input" type="file" accept=".csv,text/csv,.tsv" hidden>
+            <button type="button" class="primary" id="queue-choose">Открыть CSV</button>
+            <button type="button" class="link" id="queue-sample">Показать пример</button>
+            <span id="queue-filename"></span>
+          </div>
+          <p>Один район и один замер. Столбцы «Станция» и «Сейчас». UTF-8, до 2 МБ и 5 000 строк.</p>
+          <a id="queue-template" download="stations.csv">Скачать пример</a> · <a id="queue-catalog" download="catalog.csv">Названия и ID</a>
+        </div>
+        <p role="alert" id="queue-error" hidden></p>
+      </div>
+      <label class="pilot-option">
+        <input type="checkbox" id="use-demand" autocomplete="off">
+        Учесть спрос и соседей <span>Пробный режим</span>
+      </label>
+      <div class="shift-status">
+        <div>
+          <span id="shift-feed" role="status">Получаем остатки Citi Bike…</span>
+          <span id="shift-when" hidden></span>
+        </div>
+        <button class="link" id="shift-refresh" type="button">Обновить</button>
+      </div>
+      <div id="shift-problem" role="alert" hidden></div>
+      <p id="pilot-note" role="status" hidden></p>
+      <section class="shift-board" aria-label="Станции района">
+        <div id="shift-message" role="status" hidden></div>
+        <div id="shift-groups"></div>
+        <p id="shift-none" hidden></p>
+      </section>
+      <div class="shift-tools">
+        <details id="shift-help">
+          <summary>Как устроена очередь</summary>
+          <div id="base-help">
+          <p>Первым делом проверяйте пустые станции. В этом списке выше те, где до ближайшего велосипеда дальше по прямой. При отсутствии координат или при ручном вводе станции с одинаковым остатком идут по алфавиту.</p>
+          <p>Если остался один велосипед, порядок определяет история станции в похожее время. Нажмите на название, чтобы увидеть расчёт. Если велосипедов два или больше, откладываем пополнение до следующего замера. Это правило сортировки. Запас может измениться.</p>
+          </div>
+          <div id="demand-help" hidden>
+            <p>Сравниваем текущий запас с поездками за похожие полчаса ноября 2026 года. Отдельно берём будни и выходные. Учитываем, когда велосипеды забирали и когда возвращали.</p>
+            <p>Чем чаще и чем больше велосипедов не хватило бы, тем выше станция. Если рядом есть замена, приоритет снижается. Пример — до велосипеда 100 м по прямой. Тогда его нехватка даёт треть балла. Если в радиусе 300 м замены нет, даём целый балл.</p>
+            <p>Средний балл от 0,5 — «Сначала», от 0,1 до 0,5 (не включая 0,5) — «Проверить», ниже — «Подождёт». При нехватке истории проверяем вручную. Пороги и радиус пробные. На вкладке «Результаты» показана проверка исходного правила для одного велосипеда.</p>
+          </div>
+          <p>«В работу» переносит станцию в ваши задачи. Там можно скопировать задание. «Завершить» ставит проверку на паузу на 30 минут. «Вернуть» отменяет отметку. Через восемь часов активная отметка истечёт. Сайт никому не отправляет заявки.</p>
+          <p id="shift-coverage"></p>
+          <p>Остатки передают станции. Браузер читает последнюю сводку Citi Bike напрямую. На GitHub хранятся код, расчёт по истории и учебный пример. Для обновления остатков менять репозиторий не нужно.</p>
+          <a href="#priority" id="nav-priority">Разобрать исходное правило для одного велосипеда</a>
+        </details>
+        <button type="button" class="link" id="shift-export" hidden>Скачать CSV</button>
+      </div>
+      <p class="shift-source" id="shift-source"></p>
+      <p class="hint" id="storage-warning" hidden>Браузер запретил сохранение. Отметки останутся только до закрытия страницы.</p>
+    </div>
     <div id="priority" hidden>
       <div class="intro">
-        <h1>Какую станцию проверить первой?</h1>
-        <p>На двух станциях осталось по одному велосипеду. Выберите район и время или загрузите свой список.</p>
+        <h1>Куда везти велосипеды?</h1>
+        <p>На двух станциях осталось по одному велосипеду. За полчаса бригада успеет только на одну.</p>
       </div>
-      <section class="workbench" aria-label="Сравнить приоритет станций">
-        <div class="inputs">
-          <div class="switch" role="group" aria-label="Способ сравнения">
-            <button type="button" id="pair-mode" aria-pressed="true">Две станции</button>
-            <button type="button" id="queue-mode" aria-pressed="false">Список из CSV</button>
+      <section class="story" aria-label="Пример из архива">
+        <div class="story-top">
+          <div class="districts" role="group" aria-label="Выберите район">
+            <button type="button" data-district="queens" aria-pressed="true">Куинс</button>
+            <button type="button" data-district="manhattan" aria-pressed="false">Нижний Манхэттен</button>
           </div>
-          <label>Район Нью-Йорка<select id="history-area"></select></label>
-          <div class="history-time">
-            <label>День недели<select id="history-day"></select></label>
-            <div class="observation">
-              <div><label for="history-hour">Время</label><button type="button" class="link" id="history-now">Сейчас</button></div>
-              <input id="history-hour" type="time" step="60" required value="13:15">
-            </div>
+          <span id="story-date"></span>
+        </div>
+        <div class="story-content" aria-live="polite" aria-atomic="true">
+          <div class="pick">
+            <p id="pick-label"></p>
+            <h2 id="pick-name"></h2>
+            <p id="pick-why"></p>
           </div>
-          <div id="pair-fields">
-            <label>Станция А<select id="station-a"></select></label>
-            <label>Станция Б<select id="station-b"></select></label>
-            <button type="button" class="link" id="restore-pair">Вернуть пример из архива</button>
-          </div>
-          <div id="queue-fields" hidden>
-            <p>Один район и один замер на весь файл. Укажите название или ID станции и остаток велосипедов.</p>
-            <div class="upload-row">
-              <input id="queue-input" type="file" accept=".csv,text/csv,.tsv" hidden>
-              <button type="button" class="primary" id="queue-choose">Открыть CSV</button>
-              <button type="button" class="link" id="queue-sample">Показать пример</button>
-            </div>
-            <p><a id="queue-template" download="stations.csv">Скачать пример</a> · <a id="queue-catalog" download="catalog.csv">Названия и ID</a></p>
-            <p class="hint">«Станция;Сейчас» · UTF-8 · до 2 МБ и 5 000 строк. Файл остаётся в браузере.</p>
-            <p role="alert" id="queue-error" hidden></p>
+          <div class="outcome">
+            <table class="before-after">
+              <caption>Сколько велосипедов было на станциях</caption>
+              <thead><tr>
+                <th scope="col">Станция</th>
+                <th scope="col" id="case-start"></th>
+                <th scope="col" aria-label="Изменение"></th>
+                <th scope="col" id="case-end"></th>
+              </tr></thead>
+              <tbody id="story-rows"></tbody>
+            </table>
+            <p id="story-verdict"></p>
           </div>
         </div>
-        <div class="answer">
-          <div aria-live="polite" aria-atomic="true">
-            <p class="caption" id="priority-caption"></p>
-            <h2 id="priority-name"></h2>
-            <p id="priority-why"></p>
-            <details id="actual-outcome" hidden>
-              <summary>Что произошло дальше?</summary>
-              <p id="actual-text"></p>
-            </details>
-          </div>
-          <div id="priority-pair"></div>
-          <p id="priority-note" class="hint"></p>
-          <details id="priority-math">
-            <summary>Как получились баллы</summary>
-            <p>Чем чаще после похожего замера станция пустела в течение получаса и оставляла хотя бы 10 минут на реакцию, тем выше её приоритет.</p>
-            <p>Для станции берём четырёхчасовой интервал, отдельно для будней и выходных. Если наблюдений мало, больше веса получают история станции за все часы и история района в выбранный день недели и час.</p>
-            <p class="equation">Балл = 100 × (K + 24 × P) / (N + 24)</p>
-            <p>K — число замеров с ранним предупреждением, N — все подходящие замеры. P — среднее двух частот с поправкой на данные района. Если истории станции совсем нет, используем только частоту района в этот час.</p>
-            <div id="priority-calcs"></div>
-            <p>Балл помогает выстроить очередь. Его точность как вероятности отдельно не проверяли. Сравниваем баллы до округления. При равенстве первым идёт меньший ID.</p>
-            <a href="../reports/station_protocol.md">Полная формула и условия проверки</a>
-          </details>
-          <p id="queue-link" hidden><a href="#priority-list">Посмотреть весь список ↓</a></p>
+        <div class="story-actions">
+          <button type="button" class="explain" id="explain-case" aria-expanded="false" aria-controls="case-math">Как это посчитали</button>
+          <button type="button" id="swap-case"></button>
+        </div>
+        <div id="case-math" hidden>
+          <p id="story-method"></p>
+          <div id="case-scores"></div>
+          <div id="case-formula"></div>
         </div>
       </section>
-      <section id="priority-list" aria-labelledby="queue-title" hidden>
-        <div class="section-title">
-          <h2 id="queue-title">Приоритет по списку</h2>
-          <a id="queue-export" download="priorities.csv">Скачать CSV</a>
-        </div>
-        <p id="queue-source" class="hint"></p>
-        <table class="batch-table">
-          <thead><tr><th scope="col">Станция</th><th scope="col">Остаток</th><th scope="col">Балл</th><th scope="col">Статус</th></tr></thead>
-          <tbody id="queue-body"></tbody>
-        </table>
-        <button type="button" id="queue-more" class="link">Ещё 20 станций</button>
-      </section>
-      <section class="review" id="history-review" aria-labelledby="history-heading">
-        <h2 id="history-heading">Что дала история станций</h2>
-        <p class="hint" id="history-period"></p>
-        <p id="history-readout"></p>
-        <details class="more" id="history-cases">
-          <summary>Два примера из выбранного района</summary>
-          <div id="case-content"></div>
-        </details>
-        <details class="more">
-          <summary>Как сравнивали очереди и где есть сомнения</summary>
+      <div class="next-action">
+        <a href="#dispatch" class="primary">К очереди на смену <span aria-hidden="true">→</span></a>
+        <a href="#results">Сравнить результаты за 10 дней</a>
+      </div>
+    </div>
+    <template id="formula">
+      <p>Сравниваем замеры с одним велосипедом за 42 дня. Берём те же четыре часа суток, отдельно по будням и выходным.</p>
+      <p><b>N</b> — число похожих замеров. <b>K</b> — сколько раз станция опустела за полчаса, причём хотя бы через 10 минут после замера на ней ещё был велосипед.</p>
+      <p>Чтобы редкие случаи меньше влияли на результат, добавляем <b>P</b> — среднее двух сглаженных частот. Первая относится к станции за все часы, вторая — к району в этот день недели и час. Вес 24 задан заранее.</p>
+      <p class="equation">Балл = 100 × (K + 24 × P) / (N + 24)</p>
+      <div class="calcs"></div>
+      <p>Чем выше балл, тем раньше проверяем станцию. Балл не равен вероятности в процентах. При полном равенстве первым идёт меньший ID.</p>
+      <a href="../reports/station_protocol.md">Формула и условия проверки</a>
+    </template>
+    <div id="results" hidden>
+      <div class="intro">
+        <h1>Итоги за 10 дней</h1>
+        <p>На архиве за 7–16 декабря 2026 года сравнили два способа выбрать станцию с одним велосипедом. Одна заявка означает один выбор. Для уже пустых станций эта проверка не проводилась.</p>
+        <p><a href="#priority">Посмотреть пример и ошибку модели</a></p>
+      </div>
+      <section class="study" aria-label="Сравнение за десять дней">
+        <h2>Сколько раз заранее заметили дефицит</h2>
+        <p>Считаем случаи, когда станция опустела за полчаса, а на реакцию оставалось хотя бы 10 минут.</p>
+        <div id="district-results"></div>
+        <p class="hint">Без модели первой берём станцию с меньшим ID. С моделью выбираем станцию с более высоким баллом. Сколько простоев удалось бы предотвратить в реальности, по архиву определить нельзя.</p>
+        <details class="more" id="history-review">
+          <summary>Как проверяли и насколько надёжен результат</summary>
+          <label>Подробные результаты по району<select id="review-area"></select></label>
+          <p class="hint" id="history-period"></p>
+          <p id="history-readout"></p>
           <p>В каждой смене обе очереди выбирали только станции с одним велосипедом. Простое правило выбирало станцию с меньшим ID, второе отдавало приоритет большему баллу. Для обеих очередей действовал лимит до 10 заявок за 8 часов и пауза 30 минут для той же станции.</p>
           <table class="day-results">
             <caption id="history-table-title"></caption>
@@ -282,7 +368,7 @@
           <summary>Как проверяли модель и что предложить бригаде</summary>
           <p>Исходное правило отбирало станции с одним велосипедом. Новое использует частоты за 12–18 октября 2026 года. На данных 19–25 октября для каждого района выбрали порог, при котором получалось больше всего ранних предупреждений в пределах заданной нагрузки. В архиве замеры делали примерно через пять минут. Для других интервалов точность отдельно не проверяли.</p>
           <p>Затем применили те же пороги к 9–22 ноября. Оба правила могли отправить до 10 заявок за восемь часов, по одной за замер. Повторно выбрать станцию можно через 30 минут. Дашборд показывает, прошла ли станция порог. Фактических заявок и свободных выездов он не видит.</p>
-          <p>В стандартных настройках порог отключил вечер и ночь. В разделе <a href="#priority">«Приоритет станций»</a> сохранены все три смены, а порядок выбора зависит от истории каждой станции.</p>
+          <p>В стандартных настройках порог отключил вечер и ночь. В <a href="#priority">основном эксперименте</a> сохранены все три смены, а порядок выбора зависит от истории каждой станции.</p>
           <p><a href="../reports/archive/tuning.md">Расчёты по районам</a> · <a href="../reports/archive/methodology.md">Методика</a></p>
         </details>
       </section>
@@ -290,8 +376,8 @@
     </div>
   </main>
   <footer>
-    <span>Модель по архиву Citi Bike · Данные вводятся вручную или из файла</span>
-    <span><a href="../README.md">О проекте</a></span>
+    <a href="../README.md">Отчёт о проекте</a>
+    <span><a href="#overview" id="nav-overview">Ноябрьский эксперимент</a><a href="archive.html">Архив на карте</a></span>
   </footer>
 </body>
 </html>
